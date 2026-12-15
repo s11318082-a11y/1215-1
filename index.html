@@ -1,0 +1,3734 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>2026 互動式 3D 聖誕樹賀卡工坊</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts: Noto Serif TC & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=Noto+Serif+TC:wght@500;700;900&display=swap" rel="stylesheet">
+  
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Three.js & OrbitControls (r128) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <!-- Tone.js (Web Audio Festive Music Box & Sound Effects) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+  <!-- QRCode.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <style>
+    :root {
+      --accent-color: #f3c669;
+      --accent-glow: rgba(243, 198, 105, 0.45);
+      --glass-bg: rgba(11, 17, 30, 0.68);
+      --glass-border: rgba(243, 198, 105, 0.28);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 35%, #13213c 0%, #070b14 65%, #030509 100%);
+      font-family: 'Noto Sans TC', sans-serif;
+      color: #f8fafc;
+      user-select: none;
+    }
+
+    .font-serif-tc {
+      font-family: 'Noto Serif TC', serif;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Glassmorphism Panels */
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .accent-text {
+      color: var(--accent-color);
+    }
+
+    .accent-border {
+      border-color: var(--accent-color);
+    }
+
+    .accent-ring:focus {
+      outline: none;
+      box-shadow: 0 0 0 2px var(--accent-glow);
+      border-color: var(--accent-color);
+    }
+
+    .btn-control {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      transition: all 0.25s ease;
+    }
+
+    .btn-control:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: var(--accent-color);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 16px var(--accent-glow);
+    }
+
+    .btn-control:active {
+      transform: translateY(0) scale(0.97);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent-color), #d97706);
+      color: #090d16;
+      font-weight: 700;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      box-shadow: 0 4px 20px var(--accent-glow);
+      transition: all 0.25s ease;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+
+    /* UI Hide Mode Transition */
+    .ui-layer {
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+
+    body.ui-hidden .ui-layer {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+    }
+
+    /* Floating Restore Button when UI is hidden */
+    #restore-ui-btn {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+
+    body.ui-hidden #restore-ui-btn {
+      opacity: 0.75;
+      pointer-events: auto;
+    }
+
+    body.ui-hidden #restore-ui-btn:hover {
+      opacity: 1;
+    }
+
+    /* Recording Pulse */
+    @keyframes recPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.85); }
+    }
+    .rec-dot {
+      animation: recPulse 1.1s infinite ease-in-out;
+    }
+
+    @keyframes bounceJoy {
+      0%, 100% { transform: translateY(0) rotate(0deg); }
+      25% { transform: translateY(-3px) rotate(-6deg); }
+      75% { transform: translateY(-2px) rotate(6deg); }
+    }
+    .icon-joy:hover i {
+      animation: bounceJoy 0.5s ease-in-out infinite;
+    }
+
+    /* Modal Backdrop */
+    .modal-backdrop {
+      background: rgba(3, 6, 14, 0.78);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(243, 198, 105, 0.35);
+      border-radius: 9999px;
+    }
+
+    /* QR Code Container */
+    #qrcode-box img, #qrcode-box canvas {
+      margin: 0 auto;
+      border-radius: 10px;
+      border: 6px solid #ffffff;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    }
+
+    /* Greeting Card Paper Styles */
+    .card-paper-cream {
+      background: linear-gradient(145deg, #fffdf7 0%, #f7efe0 100%);
+      color: #2c1e16;
+      border: 2px solid #d4af37;
+    }
+    .card-paper-crimson {
+      background: linear-gradient(145deg, #5c1324 0%, #380914 100%);
+      color: #fff7ed;
+      border: 2px solid #f3c669;
+    }
+    .card-paper-midnight {
+      background: linear-gradient(145deg, #0f2342 0%, #071124 100%);
+      color: #f0f9ff;
+      border: 2px solid #7dd3fc;
+    }
+
+    @keyframes envelopeFloat {
+      0%, 100% { transform: translateY(0) rotate(-1deg); }
+      50% { transform: translateY(-4px) rotate(1deg); }
+    }
+    .envelope-badge-anim {
+      animation: envelopeFloat 3s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 3D WebGL Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- Loading Overlay -->
+  <div id="loading-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#060a13] transition-opacity duration-700">
+    <div class="relative w-16 h-16 mb-5">
+      <div class="absolute inset-0 rounded-full border-2 border-amber-400/20"></div>
+      <div class="absolute inset-0 rounded-full border-t-2 border-amber-400 animate-spin"></div>
+      <div class="absolute inset-0 flex items-center justify-center text-amber-300 text-xl">
+        <i class="fa-solid fa-star"></i>
+      </div>
+    </div>
+    <h2 class="font-serif-tc text-xl tracking-widest text-amber-200 mb-1">正在點亮冬夜星光</h2>
+    <p id="loading-detail" class="text-xs text-slate-400 tracking-wider">載入 3D 聖誕裝飾與雪花粒子...</p>
+  </div>
+
+  <!-- Recording Indicator Overlay (Excluded from Canvas Capture) -->
+  <div id="recording-badge" class="hidden fixed top-4 right-4 z-40 glass-panel px-4 py-2 rounded-full flex items-center gap-2.5 border-red-500/60 shadow-lg">
+    <span class="w-3 h-3 rounded-full bg-red-500 rec-dot inline-block"></span>
+    <span class="text-xs font-medium tracking-wider text-red-200">錄影中</span>
+    <span id="recording-timer" class="font-mono text-sm font-bold text-white">00:00</span>
+  </div>
+
+  <!-- Restore UI Floating Pill (Visible only when H hides UI) -->
+  <button id="restore-ui-btn" onclick="toggleUIVisibility(true)" class="fixed bottom-5 right-5 z-40 glass-panel px-4 py-2 rounded-full text-xs text-amber-200 flex items-center gap-2 cursor-pointer">
+    <i class="fa-solid fa-eye"></i>
+    <span>顯示介面 (H)</span>
+  </button>
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2 w-11/12 max-w-md"></div>
+
+  <!-- Main UI Layer -->
+  <div id="main-ui" class="ui-layer fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-3 sm:p-5">
+    
+    <!-- Top Bar: Title, Greeting Banner & Quick Actions -->
+    <header class="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 w-full">
+      <!-- Greeting Card Title & Message -->
+      <div class="glass-panel pointer-events-auto rounded-2xl px-4 py-3 sm:px-5 sm:py-3.5 max-w-xl w-full md:w-auto">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-xl flex items-center justify-center bg-amber-400/15 border border-amber-300/30 accent-text shrink-0">
+              <i class="fa-solid fa-tree"></i>
+            </span>
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h1 id="display-title" class="font-serif-tc text-lg sm:text-xl font-bold tracking-wide text-white leading-tight">2026 聖誕快樂</h1>
+                <span id="viewer-badge" class="hidden text-[11px] px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/30">親友賀卡</span>
+              </div>
+              <p id="display-message" class="text-xs sm:text-sm text-slate-300 mt-0.5 line-clamp-2">願這棵閃耀的聖誕樹，為你帶來一整年的溫暖與奇蹟。</p>
+            </div>
+          </div>
+          <!-- Switch back to Creator Mode button (shown in viewer mode) -->
+          <button id="switch-edit-btn" onclick="switchToEditMode()" class="hidden btn-control px-3 py-1.5 rounded-xl text-xs text-amber-200 whitespace-nowrap shrink-0 cursor-pointer">
+            <i class="fa-solid fa-pen-to-square mr-1"></i>我也要製作
+          </button>
+        </div>
+      </div>
+
+      <!-- Top Right Utility Controls (Theme Switcher + Music + Fireworks + Help + Hide UI) -->
+      <div class="pointer-events-auto flex items-center gap-2 self-end md:self-auto flex-wrap justify-end">
+        <!-- Music Box Toggle Button -->
+        <button id="music-toggle-btn" onclick="toggleFestiveMusic()" class="glass-panel btn-control icon-joy px-3 h-10 rounded-2xl flex items-center gap-2 text-slate-200 cursor-pointer" title="開啟/關閉聖誕八音盒音樂 (M)">
+          <i id="music-icon" class="fa-solid fa-music text-amber-300"></i>
+          <span id="music-label" class="text-xs font-medium hidden sm:inline">音樂盒</span>
+        </button>
+
+        <!-- Magic Fireworks / Cheer Button -->
+        <button onclick="triggerCelebrationBurst()" class="glass-panel btn-control icon-joy px-3 h-10 rounded-2xl flex items-center gap-2 text-amber-200 border-amber-300/40 cursor-pointer" title="施放節慶煙火與歡樂波紋 (F)">
+          <i class="fa-solid fa-wand-sparkles text-amber-300"></i>
+          <span class="text-xs font-medium hidden sm:inline">放煙火</span>
+        </button>
+
+        <!-- Theme Selector Pill -->
+        <div class="glass-panel rounded-2xl p-1.5 flex items-center gap-1.5" title="切換聖誕樹主題配色">
+          <button onclick="setTheme('champagne')" data-theme-btn="champagne" class="theme-dot w-7 h-7 rounded-xl flex items-center justify-center transition-transform hover:scale-110 ring-2 ring-white" style="background: radial-gradient(circle at 30% 30%, #fde68a, #b45309);" title="香檳金">
+            <span class="sr-only">香檳金</span>
+          </button>
+          <button onclick="setTheme('ice')" data-theme-btn="ice" class="theme-dot w-7 h-7 rounded-xl flex items-center justify-center transition-transform hover:scale-110 opacity-75" style="background: radial-gradient(circle at 30% 30%, #bae6fd, #0369a1);" title="冰晶藍">
+            <span class="sr-only">冰晶藍</span>
+          </button>
+          <button onclick="setTheme('berry')" data-theme-btn="berry" class="theme-dot w-7 h-7 rounded-xl flex items-center justify-center transition-transform hover:scale-110 opacity-75" style="background: radial-gradient(circle at 30% 30%, #fda4af, #be123c);" title="莓果紅">
+            <span class="sr-only">莓果紅</span>
+          </button>
+          <button onclick="setTheme('pine')" data-theme-btn="pine" class="theme-dot w-7 h-7 rounded-xl flex items-center justify-center transition-transform hover:scale-110 opacity-75" style="background: radial-gradient(circle at 30% 30%, #86efac, #15803d);" title="松針綠">
+            <span class="sr-only">松針綠</span>
+          </button>
+          <span id="current-theme-label" class="text-xs font-medium px-2 text-slate-200 hidden sm:inline">香檳金</span>
+        </div>
+
+        <!-- Help / Shortcuts Button -->
+        <button onclick="openModal('help-modal')" class="glass-panel btn-control w-10 h-10 rounded-2xl flex items-center justify-center text-slate-200 cursor-pointer" title="操作與快捷鍵說明">
+          <i class="fa-solid fa-circle-question"></i>
+        </button>
+
+        <!-- Hide UI Button -->
+        <button onclick="toggleUIVisibility(false)" class="glass-panel btn-control w-10 h-10 rounded-2xl flex items-center justify-center text-slate-200 cursor-pointer" title="隱藏介面純淨觀賞 (H)">
+          <i class="fa-solid fa-eye-slash"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Bottom Control Dock -->
+    <footer class="w-full flex flex-col items-center gap-2.5">
+      <!-- Hint Pill -->
+      <div id="bottom-hint-pill" class="glass-panel px-3.5 py-1 rounded-full text-[11px] text-slate-300/90 hidden sm:flex items-center gap-3 pointer-events-auto">
+        <span><i class="fa-solid fa-hand-pointer accent-text mr-1"></i>點擊相框可放大替換</span>
+        <span class="text-slate-600">|</span>
+        <span><kbd class="px-1.5 py-0.5 bg-white/10 rounded text-[10px]">C</kbd> 寫賀卡</span>
+        <span><kbd class="px-1.5 py-0.5 bg-white/10 rounded text-[10px]">G</kbd> 拆禮物</span>
+        <span><kbd class="px-1.5 py-0.5 bg-white/10 rounded text-[10px]">W</kbd> 掛許願牌</span>
+        <span><kbd class="px-1.5 py-0.5 bg-white/10 rounded text-[10px]">F</kbd> 放煙火</span>
+        <span><kbd class="px-1.5 py-0.5 bg-white/10 rounded text-[10px]">M</kbd> 音樂</span>
+        <span><kbd class="px-1.5 py-0.5 bg-white/10 rounded text-[10px]">H</kbd> 隱藏介面</span>
+      </div>
+
+      <!-- Quick QR URL Bar (Visible in QR Mode or toggleable) -->
+      <div id="quick-qr-bar" class="hidden glass-panel pointer-events-auto rounded-2xl px-3.5 py-2 flex flex-col sm:flex-row items-center gap-2 w-full max-w-2xl border-amber-300/45 shadow-xl">
+        <div class="flex items-center gap-2 w-full sm:w-auto shrink-0">
+          <span class="w-7 h-7 rounded-lg bg-amber-400/20 text-amber-300 flex items-center justify-center text-xs">
+            <i class="fa-solid fa-qrcode"></i>
+          </span>
+          <span class="text-xs font-bold text-amber-200 whitespace-nowrap">3D QR 網址：</span>
+        </div>
+        <input type="text" id="quick-qr-url-input" placeholder="輸入網址 (例如 https://example.com)..." class="w-full px-3 py-1.5 rounded-xl bg-slate-950/85 border border-white/15 text-xs text-white font-mono accent-ring" onkeydown="if(event.key==='Enter') applyQuickQrUrl()" />
+        <div class="flex items-center gap-1.5 w-full sm:w-auto justify-end shrink-0">
+          <button onclick="applyQuickQrUrl()" class="btn-primary px-3 py-1.5 rounded-xl text-xs whitespace-nowrap cursor-pointer">
+            <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>套用變形
+          </button>
+          <button onclick="resetQrUrlToDefault()" class="btn-control px-2.5 py-1.5 rounded-xl text-xs text-slate-300 whitespace-nowrap cursor-pointer" title="重設為本賀卡分享連結">
+            <i class="fa-solid fa-rotate-left"></i>
+          </button>
+          <button onclick="alignCameraToQrFront()" class="btn-control px-2.5 py-1.5 rounded-xl text-xs text-amber-200 whitespace-nowrap cursor-pointer" title="正對 QR 掃描視角">
+            <i class="fa-solid fa-crosshairs mr-1"></i>正對掃描
+          </button>
+        </div>
+      </div>
+
+      <!-- Main Action Bar -->
+      <div class="glass-panel pointer-events-auto rounded-2xl p-2 sm:px-4 sm:py-2.5 flex items-center justify-center gap-1.5 sm:gap-2.5 flex-wrap max-w-full">
+        
+        <!-- 3-State Morph Selector: Tree / Star Cluster / 3D QR Code -->
+        <div class="flex items-center bg-slate-950/65 p-1 rounded-xl border border-white/10 gap-1">
+          <button id="mode-tree-btn" onclick="setMorphMode('tree')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-all cursor-pointer bg-amber-400/20 text-amber-200 border border-amber-300/40">
+            <i class="fa-solid fa-tree"></i>
+            <span>聖誕樹</span>
+          </button>
+          <button id="mode-scatter-btn" onclick="setMorphMode('scatter')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-all cursor-pointer text-slate-300 hover:text-white">
+            <i class="fa-solid fa-sparkles"></i>
+            <span>星群</span>
+          </button>
+          <button id="mode-qr-btn" onclick="setMorphMode('qr')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-all cursor-pointer text-slate-300 hover:text-white" title="將聖誕樹粒子排列成可掃描的 3D QR Code (Q)">
+            <i class="fa-solid fa-qrcode"></i>
+            <span>QR 視角</span>
+          </button>
+        </div>
+
+        <!-- Upload / Manage Photos -->
+        <button id="photo-manage-btn" onclick="openModal('photo-modal')" class="btn-control px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-2 cursor-pointer">
+          <i class="fa-solid fa-images accent-text"></i>
+          <span>掛上照片</span>
+        </button>
+
+        <!-- Hang Wish Tag on Tree -->
+        <button onclick="openWishModal()" class="btn-control px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-2 cursor-pointer" title="寫下心願掛上聖誕樹 (W)">
+          <i class="fa-solid fa-tag accent-text"></i>
+          <span>掛許願牌</span>
+        </button>
+
+        <!-- Unwrap Gift Boxes -->
+        <button onclick="openNextUnopenedGift()" class="btn-control icon-joy px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-2 cursor-pointer border-rose-400/40" title="拆開樹下的聖誕禮物盒 (G)">
+          <i class="fa-solid fa-gift text-rose-400"></i>
+          <span>拆禮物 <span id="gift-counter-badge" class="text-[11px] text-amber-200 ml-0.5">(0/4)</span></span>
+        </button>
+
+        <!-- Write / View Greeting Card -->
+        <button id="write-card-btn" onclick="openGreetingCardModal()" class="btn-control envelope-badge-anim px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-2 cursor-pointer border-amber-300/40">
+          <i class="fa-solid fa-envelope-open-text accent-text"></i>
+          <span id="write-card-btn-text">寫賀卡</span>
+        </button>
+
+        <!-- Snapshot PNG -->
+        <button onclick="captureSnapshot()" class="btn-control px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-2 cursor-pointer" title="下載純淨 3D 畫面 PNG">
+          <i class="fa-solid fa-camera accent-text"></i>
+          <span>拍照</span>
+        </button>
+
+        <!-- Video Record -->
+        <button id="record-btn" onclick="toggleRecording()" class="btn-control px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-2 cursor-pointer" title="錄製 3D 聖誕樹影片">
+          <i id="record-icon" class="fa-solid fa-video text-rose-400"></i>
+          <span id="record-text">錄影</span>
+        </button>
+
+        <!-- Share & QR Code -->
+        <button onclick="openShareModal()" class="btn-primary px-3.5 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm flex items-center gap-2 cursor-pointer">
+          <i class="fa-solid fa-share-nodes"></i>
+          <span>分享賀卡</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- 1. Photo Lightbox & Replace Modal (Triggered by clicking 3D photo frame) -->
+  <div id="lightbox-modal" class="modal-backdrop hidden fixed inset-0 z-50 flex items-center justify-center p-4" onclick="closeModalOnBackdrop(event, 'lightbox-modal')">
+    <div class="glass-panel rounded-3xl max-w-lg w-full p-5 sm:p-6 relative border-amber-300/35 shadow-2xl">
+      <button onclick="closeModal('lightbox-modal')" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-300 cursor-pointer">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+
+      <div class="flex items-center gap-2 mb-3">
+        <span class="px-2.5 py-0.5 rounded-full text-xs bg-amber-400/20 text-amber-200 border border-amber-300/30" id="lightbox-slot-badge">相框 #1</span>
+        <h3 id="lightbox-title" class="font-serif-tc text-lg font-bold text-white">冬夜壁爐與熱可可</h3>
+      </div>
+
+      <!-- Enlarged Photo Preview -->
+      <div class="relative rounded-2xl overflow-hidden border-2 border-amber-300/50 bg-slate-950 aspect-[4/3] mb-4 shadow-inner">
+        <img id="lightbox-img" src="" alt="聖誕相框預覽" class="w-full h-full object-cover" />
+      </div>
+
+      <p id="lightbox-desc" class="text-xs sm:text-sm text-slate-300 mb-4 leading-relaxed">
+        點擊下方按鈕即可為此吊飾相框換上您與親友的專屬照片，照片將即時掛上 3D 聖誕樹並自動保存在本機瀏覽器中。
+      </p>
+
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <label class="btn-primary px-4 py-2.5 rounded-xl text-xs sm:text-sm flex items-center gap-2 cursor-pointer">
+          <i class="fa-solid fa-upload"></i>
+          <span>替換這張照片</span>
+          <input type="file" id="single-photo-input" accept="image/*" class="hidden" onchange="handleSinglePhotoUpload(event)" />
+        </label>
+
+        <button onclick="resetSinglePhoto()" class="btn-control px-3.5 py-2.5 rounded-xl text-xs text-slate-300 flex items-center gap-1.5 cursor-pointer">
+          <i class="fa-solid fa-rotate-left"></i>
+          <span>恢復預設插畫</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Photo Manager Modal (Triggered by "掛上照片") -->
+  <div id="photo-modal" class="modal-backdrop hidden fixed inset-0 z-50 flex items-center justify-center p-4" onclick="closeModalOnBackdrop(event, 'photo-modal')">
+    <div class="glass-panel rounded-3xl max-w-2xl w-full p-5 sm:p-6 relative max-h-[90vh] overflow-y-auto border-amber-300/35">
+      <button onclick="closeModal('photo-modal')" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-300 cursor-pointer">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+
+      <h3 class="font-serif-tc text-xl font-bold text-white flex items-center gap-2 mb-1">
+        <i class="fa-solid fa-images accent-text"></i>
+        <span>管理聖誕樹相框吊飾</span>
+      </h3>
+      <p class="text-xs text-slate-300 mb-4">
+        點擊個別相框替換，或一次選取最多 3 張照片批次掛上聖誕樹（自訂照片僅保存在此裝置瀏覽器中）。
+      </p>
+
+      <!-- Drag & Drop Batch Zone -->
+      <label id="drop-zone" class="block border-2 border-dashed border-white/20 hover:border-amber-300/60 rounded-2xl p-4 text-center mb-4 transition-colors cursor-pointer bg-white/5">
+        <i class="fa-solid fa-cloud-arrow-up text-2xl accent-text mb-1"></i>
+        <p class="text-xs sm:text-sm font-medium text-white">點擊選擇或拖曳 1～3 張照片至此處批次上傳</p>
+        <p class="text-[11px] text-slate-400 mt-0.5">支援 JPG、PNG、WebP 格式，自動裁切適配相框比例</p>
+        <input type="file" accept="image/*" multiple class="hidden" onchange="handleBatchPhotoUpload(event)" />
+      </label>
+
+      <!-- 3 Photo Slots Grid -->
+      <div id="photo-slots-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4"></div>
+
+      <div class="flex items-center justify-between pt-2 border-t border-white/10">
+        <button onclick="resetAllPhotos()" class="btn-control px-3.5 py-2 rounded-xl text-xs text-slate-300 flex items-center gap-1.5 cursor-pointer">
+          <i class="fa-solid fa-rotate-left"></i>
+          <span>全部恢復預設插畫</span>
+        </button>
+        <button onclick="closeModal('photo-modal')" class="btn-primary px-5 py-2 rounded-xl text-xs sm:text-sm cursor-pointer">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Share & QR Code Modal -->
+  <div id="share-modal" class="modal-backdrop hidden fixed inset-0 z-50 flex items-center justify-center p-4" onclick="closeModalOnBackdrop(event, 'share-modal')">
+    <div class="glass-panel rounded-3xl max-w-2xl w-full p-5 sm:p-6 relative max-h-[92vh] overflow-y-auto border-amber-300/35">
+      <button onclick="closeModal('share-modal')" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-300 cursor-pointer">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+
+      <h3 class="font-serif-tc text-xl font-bold text-white flex items-center gap-2 mb-1">
+        <i class="fa-solid fa-gift accent-text"></i>
+        <span>分享專屬 3D 聖誕樹與 QR Code</span>
+      </h3>
+      <p class="text-xs text-slate-300 mb-4">
+        自訂作品名稱與祝福語，親友掃描 QR Code 或點擊連結即可開啟專屬配色與賀卡畫面。
+      </p>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+        <!-- Left Inputs (7 cols) -->
+        <div class="md:col-span-7 space-y-3.5">
+          <div>
+            <label class="block text-xs font-medium text-amber-200 mb-1">作品名稱</label>
+            <input type="text" id="share-title-input" maxlength="24" placeholder="例如：給最愛的家人 2026 聖誕快樂" class="w-full px-3.5 py-2 rounded-xl bg-slate-900/80 border border-white/15 text-sm text-white accent-ring" oninput="updateSharePreview()" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-amber-200 mb-1">祝福語</label>
+            <textarea id="share-msg-input" rows="2" maxlength="100" placeholder="寫下你的冬日祝福..." class="w-full px-3.5 py-2 rounded-xl bg-slate-900/80 border border-white/15 text-sm text-white accent-ring resize-none" oninput="updateSharePreview()"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-amber-200 mb-1.5">聖誕樹主題配色</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-share-theme="champagne" onclick="selectShareTheme('champagne')" class="share-theme-btn px-3 py-2 rounded-xl border border-amber-300 bg-amber-400/20 text-xs font-bold text-white flex items-center gap-2 cursor-pointer">
+                <span class="w-3.5 h-3.5 rounded-full inline-block" style="background:#f3c669;"></span>香檳金
+              </button>
+              <button type="button" data-share-theme="ice" onclick="selectShareTheme('ice')" class="share-theme-btn px-3 py-2 rounded-xl border border-white/15 bg-white/5 text-xs font-medium text-slate-300 flex items-center gap-2 cursor-pointer">
+                <span class="w-3.5 h-3.5 rounded-full inline-block" style="background:#7dd3fc;"></span>冰晶藍
+              </button>
+              <button type="button" data-share-theme="berry" onclick="selectShareTheme('berry')" class="share-theme-btn px-3 py-2 rounded-xl border border-white/15 bg-white/5 text-xs font-medium text-slate-300 flex items-center gap-2 cursor-pointer">
+                <span class="w-3.5 h-3.5 rounded-full inline-block" style="background:#fda4af;"></span>莓果紅
+              </button>
+              <button type="button" data-share-theme="pine" onclick="selectShareTheme('pine')" class="share-theme-btn px-3 py-2 rounded-xl border border-white/15 bg-white/5 text-xs font-medium text-slate-300 flex items-center gap-2 cursor-pointer">
+                <span class="w-3.5 h-3.5 rounded-full inline-block" style="background:#6ee7b7;"></span>松針綠
+              </button>
+            </div>
+          </div>
+
+          <!-- Share / QR Target URL Input & Copy -->
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-xs font-medium text-amber-200">QR Code 目標網址（可自訂輸入）</label>
+              <button type="button" onclick="resetQrUrlToDefault()" class="text-[11px] text-amber-300 hover:underline cursor-pointer">重設為本賀卡連結</button>
+            </div>
+            <div class="flex gap-2">
+              <input type="text" id="share-url-output" class="w-full px-3 py-2 rounded-xl bg-slate-950/90 border border-white/15 text-xs text-slate-200 font-mono accent-ring" oninput="onCustomShareUrlInput()" />
+              <button onclick="copyShareLink()" class="btn-primary px-3.5 py-2 rounded-xl text-xs whitespace-nowrap cursor-pointer">
+                <i class="fa-regular fa-copy mr-1"></i>複製
+              </button>
+            </div>
+          </div>
+
+          <!-- Privacy / Storage Notice -->
+          <div class="rounded-xl bg-amber-500/10 border border-amber-400/25 p-2.5 flex items-start gap-2 text-[11px] text-amber-200/90 leading-relaxed">
+            <i class="fa-solid fa-circle-info mt-0.5 shrink-0"></i>
+            <span>分享連結包含作品名稱、祝福語、賀卡與配色；自訂上傳的照片僅保存在此裝置瀏覽器中。</span>
+          </div>
+        </div>
+
+        <!-- Right QR Code Box (5 cols) -->
+        <div class="md:col-span-5 flex flex-col items-center justify-center bg-white/5 border border-white/10 rounded-2xl p-4">
+          <div id="qrcode-box" class="mb-3 flex items-center justify-center min-h-[156px]"></div>
+          <p class="text-[11px] text-slate-300 text-center mb-3">手機掃碼直接開啟專屬聖誕賀卡</p>
+          <div class="flex flex-col gap-2 w-full">
+            <button onclick="downloadQRCode()" class="btn-control w-full py-2 px-3 rounded-xl text-xs font-medium text-amber-200 flex items-center justify-center gap-1.5 cursor-pointer">
+              <i class="fa-solid fa-download"></i>
+              <span>下載 QR Code PNG</span>
+            </button>
+            <button onclick="previewUrlIn3DTree()" class="btn-primary w-full py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer">
+              <i class="fa-solid fa-cubes"></i>
+              <span>在 3D 聖誕樹上顯示 QR</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Help & Shortcuts Modal -->
+  <div id="help-modal" class="modal-backdrop hidden fixed inset-0 z-50 flex items-center justify-center p-4" onclick="closeModalOnBackdrop(event, 'help-modal')">
+    <div class="glass-panel rounded-3xl max-w-md w-full p-5 sm:p-6 relative border-amber-300/35">
+      <button onclick="closeModal('help-modal')" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-300 cursor-pointer">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+
+      <h3 class="font-serif-tc text-lg font-bold text-white flex items-center gap-2 mb-3">
+        <i class="fa-solid fa-wand-magic-sparkles accent-text"></i>
+        <span>互動操作與快捷鍵指南</span>
+      </h3>
+
+      <div class="space-y-2.5 text-xs sm:text-sm text-slate-200">
+        <div class="flex justify-between py-1.5 border-b border-white/10">
+          <span class="text-slate-400">旋轉 / 縮放視角</span>
+          <span>左鍵拖曳或單指滑動 / 滾輪或雙指</span>
+        </div>
+        <div class="flex justify-between py-1.5 border-b border-white/10">
+          <span class="text-slate-400">點擊樹頂星 / 樹下禮盒</span>
+          <span>抽取幸運籤 / 拆開聖誕驚喜禮物</span>
+        </div>
+        <div class="flex justify-between py-1.5 border-b border-white/10">
+          <span class="text-slate-400">聚成樹 / 散星群 / 3D QR</span>
+          <span><kbd class="px-1.5 py-0.5 bg-white/10 rounded">T</kbd> / <kbd class="px-1.5 py-0.5 bg-white/10 rounded">S</kbd> / <kbd class="px-1.5 py-0.5 bg-white/10 rounded">Q</kbd></span>
+        </div>
+        <div class="flex justify-between py-1.5 border-b border-white/10">
+          <span class="text-slate-400">寫賀卡 / 拆禮物 / 許願牌</span>
+          <span><kbd class="px-1.5 py-0.5 bg-white/10 rounded">C</kbd> / <kbd class="px-1.5 py-0.5 bg-white/10 rounded">G</kbd> / <kbd class="px-1.5 py-0.5 bg-white/10 rounded">W</kbd></span>
+        </div>
+        <div class="flex justify-between py-1.5 border-b border-white/10">
+          <span class="text-slate-400">放煙火 / 八音盒音樂</span>
+          <span><kbd class="px-1.5 py-0.5 bg-white/10 rounded">F</kbd> / <kbd class="px-1.5 py-0.5 bg-white/10 rounded">M</kbd></span>
+        </div>
+        <div class="flex justify-between py-1.5">
+          <span class="text-slate-400">隱藏介面 / 關閉視窗</span>
+          <span><kbd class="px-1.5 py-0.5 bg-white/10 rounded">H</kbd> / <kbd class="px-1.5 py-0.5 bg-white/10 rounded">Esc</kbd></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. Greeting Card Writer & Reader Modal -->
+  <div id="card-modal" class="modal-backdrop hidden fixed inset-0 z-50 flex items-center justify-center p-4" onclick="closeModalOnBackdrop(event, 'card-modal')">
+    <div class="glass-panel rounded-3xl max-w-4xl w-full p-5 sm:p-6 relative max-h-[92vh] overflow-y-auto border-amber-300/35">
+      <button onclick="closeModal('card-modal')" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-300 cursor-pointer">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pr-10">
+        <h3 class="font-serif-tc text-xl font-bold text-white flex items-center gap-2">
+          <i class="fa-solid fa-envelope-open-text accent-text"></i>
+          <span>專屬聖誕賀卡工坊</span>
+        </h3>
+        <div class="flex lg:hidden bg-slate-900/80 p-1 rounded-xl border border-white/10 text-xs">
+          <button type="button" id="card-tab-edit" onclick="switchCardTab('edit')" class="px-3 py-1.5 rounded-lg font-medium bg-amber-400/20 text-amber-200 border border-amber-300/40 cursor-pointer">撰寫內容</button>
+          <button type="button" id="card-tab-preview" onclick="switchCardTab('preview')" class="px-3 py-1.5 rounded-lg font-medium text-slate-300 cursor-pointer">預覽賀卡</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <!-- Left Editor (5 cols) -->
+        <div id="card-editor-pane" class="lg:col-span-5 space-y-3.5">
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-medium text-amber-200 mb-1">收件人 (To)</label>
+              <input type="text" id="card-to-input" maxlength="20" placeholder="親愛的朋友" class="w-full px-3 py-2 rounded-xl bg-slate-900/85 border border-white/15 text-sm text-white accent-ring" oninput="syncGreetingCardLive()" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-amber-200 mb-1">寄件人 (From)</label>
+              <input type="text" id="card-from-input" maxlength="20" placeholder="你的摯友" class="w-full px-3 py-2 rounded-xl bg-slate-900/85 border border-white/15 text-sm text-white accent-ring" oninput="syncGreetingCardLive()" />
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-xs font-medium text-amber-200">賀卡祝福內文</label>
+              <button type="button" onclick="insertCardTemplate()" class="text-[11px] text-amber-300 hover:underline cursor-pointer">
+                <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>換一句靈感祝福
+              </button>
+            </div>
+            <textarea id="card-body-input" rows="4" maxlength="160" placeholder="寫下想對親友說的聖誕祝福..." class="w-full px-3.5 py-2 rounded-xl bg-slate-900/85 border border-white/15 text-sm text-white accent-ring resize-none" oninput="syncGreetingCardLive()"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-amber-200 mb-1.5">選擇信紙質感</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-card-style="cream" onclick="setCardStyle('cream')" class="card-style-btn px-2.5 py-2 rounded-xl bg-[#fffdf7] text-[#2c1e16] text-xs font-bold border border-amber-400 cursor-pointer">典雅米白</button>
+              <button type="button" data-card-style="crimson" onclick="setCardStyle('crimson')" class="card-style-btn px-2.5 py-2 rounded-xl bg-[#5c1324] text-[#fff7ed] text-xs font-bold border border-amber-300/60 cursor-pointer">酒紅絲絨</button>
+              <button type="button" data-card-style="midnight" onclick="setCardStyle('midnight')" class="card-style-btn px-2.5 py-2 rounded-xl bg-[#0f2342] text-[#f0f9ff] text-xs font-bold border border-sky-300/60 cursor-pointer">星夜深藍</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-amber-200 mb-1.5">紀念郵票</label>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="setCardStamp('🎄')" class="card-stamp-btn w-10 h-10 rounded-xl border border-white/15 bg-white/5 text-lg cursor-pointer">🎄</button>
+              <button type="button" onclick="setCardStamp('🦌')" class="card-stamp-btn w-10 h-10 rounded-xl border border-white/15 bg-white/5 text-lg cursor-pointer">🦌</button>
+              <button type="button" onclick="setCardStamp('⛄')" class="card-stamp-btn w-10 h-10 rounded-xl border border-white/15 bg-white/5 text-lg cursor-pointer">⛄</button>
+              <button type="button" onclick="setCardStamp('🎁')" class="card-stamp-btn w-10 h-10 rounded-xl border border-white/15 bg-white/5 text-lg cursor-pointer">🎁</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Live Card Preview (7 cols) -->
+        <div id="card-preview-pane" class="lg:col-span-7 flex flex-col justify-between gap-3">
+          <div id="greeting-card-sheet" class="card-paper-cream rounded-2xl p-6 sm:p-8 min-h-[280px] flex flex-col justify-between shadow-2xl relative transition-all">
+            <div class="flex items-start justify-between gap-4">
+              <div>
+                <p class="text-[11px] uppercase tracking-widest opacity-65 font-mono">SEASON'S GREETINGS 2026</p>
+                <p class="font-serif-tc text-lg sm:text-xl font-bold mt-1">To: <span id="card-preview-to">親愛的朋友</span></p>
+              </div>
+              <div id="card-preview-stamp" class="w-12 h-14 rounded-lg border-2 border-dashed border-current/40 flex items-center justify-center text-2xl shrink-0">🎄</div>
+            </div>
+
+            <p id="card-preview-body" class="font-serif-tc text-base sm:text-lg leading-relaxed my-6 whitespace-pre-line">
+              願這棵閃耀的聖誕樹，為你帶來一整年的溫暖與奇蹟。祝聖誕快樂，新年萬事順心！
+            </p>
+
+            <div class="flex items-end justify-between pt-3 border-t border-current/20">
+              <span class="text-xs opacity-70">✨ 附專屬 3D 互動聖誕樹</span>
+              <p class="font-serif-tc text-base sm:text-lg font-bold">From: <span id="card-preview-from">你的摯友</span></p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-end gap-2.5">
+            <button type="button" onclick="downloadGreetingCardPng()" class="btn-control px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-1.5 cursor-pointer">
+              <i class="fa-solid fa-download accent-text"></i>
+              <span>下載賀卡 PNG</span>
+            </button>
+            <button type="button" onclick="saveCardAndShare()" class="btn-primary px-4 py-2.5 rounded-xl text-xs sm:text-sm flex items-center gap-1.5 cursor-pointer">
+              <i class="fa-solid fa-share-nodes"></i>
+              <span>完成並產生分享連結</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. Hang Wish Tag Modal -->
+  <div id="wish-modal" class="modal-backdrop hidden fixed inset-0 z-50 flex items-center justify-center p-4" onclick="closeModalOnBackdrop(event, 'wish-modal')">
+    <div class="glass-panel rounded-3xl max-w-md w-full p-5 sm:p-6 relative border-amber-300/35">
+      <button onclick="closeModal('wish-modal')" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-300 cursor-pointer">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+
+      <h3 class="font-serif-tc text-lg font-bold text-white flex items-center gap-2 mb-1">
+        <i class="fa-solid fa-tag accent-text"></i>
+        <span>掛上專屬金色許願吊牌</span>
+      </h3>
+      <p class="text-xs text-slate-300 mb-4">
+        寫下新年願望或短句（最多 10 個字），系統將為您鑄造一塊立體金色許願牌掛上聖誕樹枝頭！
+      </p>
+
+      <input type="text" id="wish-text-input" maxlength="10" placeholder="例如：平安喜樂、心想事成" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/85 border border-white/15 text-sm text-white accent-ring mb-4" onkeydown="if(event.key==='Enter') hangNewWishTag()" />
+
+      <div class="flex items-center justify-end gap-2">
+        <button type="button" onclick="closeModal('wish-modal')" class="btn-control px-4 py-2 rounded-xl text-xs text-slate-300 cursor-pointer">取消</button>
+        <button type="button" onclick="hangNewWishTag()" class="btn-primary px-4 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-1.5 cursor-pointer">
+          <i class="fa-solid fa-sparkles"></i>
+          <span>掛上聖誕樹</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. Unwrap Gift Surprise Modal -->
+  <div id="gift-modal" class="modal-backdrop hidden fixed inset-0 z-50 flex items-center justify-center p-4" onclick="closeModalOnBackdrop(event, 'gift-modal')">
+    <div class="glass-panel rounded-3xl max-w-md w-full p-6 relative border-amber-300/45 shadow-2xl text-center overflow-hidden">
+      <button onclick="closeModal('gift-modal')" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-300 cursor-pointer">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/35 text-xs text-amber-200 mb-3">
+        <i class="fa-solid fa-gift"></i>
+        <span id="gift-modal-badge">聖誕樹下驚喜禮盒 #1</span>
+      </div>
+
+      <div id="gift-modal-emoji" class="text-6xl my-3 animate-bounce drop-shadow-lg">🎁</div>
+
+      <h3 id="gift-modal-title" class="font-serif-tc text-xl sm:text-2xl font-bold text-white mb-2">
+        聖誕老人特快車頭等艙機票
+      </h3>
+
+      <p id="gift-modal-desc" class="text-xs sm:text-sm text-slate-200/90 leading-relaxed bg-white/5 border border-white/10 rounded-2xl p-3.5 mb-5">
+        憑此幸運券可搭乘馴鹿極光特快車，直達北極聖誕村享用無限量暖心熱可可與薑餅人！
+      </p>
+
+      <div class="flex items-center justify-center gap-2.5 flex-wrap">
+        <button type="button" onclick="openNextUnopenedGift()" class="btn-primary px-4 py-2.5 rounded-xl text-xs sm:text-sm flex items-center gap-1.5 cursor-pointer">
+          <i class="fa-solid fa-wand-magic-sparkles"></i>
+          <span>再拆下一個禮物</span>
+        </button>
+        <button type="button" onclick="resetAllGiftBoxes()" class="btn-control px-3.5 py-2.5 rounded-xl text-xs text-slate-300 flex items-center gap-1.5 cursor-pointer">
+          <i class="fa-solid fa-rotate-left"></i>
+          <span>重新包裝全部</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. GLOBAL STATE & CONFIGURATION
+     * ============================================================================
+     */
+    const isMobileDevice = window.innerWidth < 768 || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+    // Responsive particle counts: Desktop (~1500 ornaments, 2000 gold dust, 1000 snow) vs Mobile
+    const PARTICLE_CONFIG = {
+      ornamentsCount: isMobileDevice ? 650 : 1500,
+      goldDustCount: isMobileDevice ? 800 : 2000,
+      snowCount: isMobileDevice ? 400 : 1000,
+      treeHeight: 15,
+      treeRadius: 5.6
+    };
+
+    // Four curated holiday color themes
+    const THEMES = {
+      champagne: {
+        name: '香檳金',
+        accentHex: '#f3c669',
+        accentGlow: 'rgba(243, 198, 105, 0.45)',
+        bgTop: 0x13213c,
+        fogColor: 0x080d1a,
+        primaryLight: 0xffd27d,
+        secondaryLight: 0xff9e44,
+        dustColor: 0xffe49e,
+        palette: [0xf3c669, 0xfff3d1, 0xd97706, 0xe11d48, 0x15803d]
+      },
+      ice: {
+        name: '冰晶藍',
+        accentHex: '#7dd3fc',
+        accentGlow: 'rgba(125, 211, 252, 0.45)',
+        bgTop: 0x0c2442,
+        fogColor: 0x061021,
+        primaryLight: 0xbae6fd,
+        secondaryLight: 0x38bdf8,
+        dustColor: 0xe0f2fe,
+        palette: [0x7dd3fc, 0xe0f2fe, 0x0284c7, 0xc084fc, 0xf8fafc]
+      },
+      berry: {
+        name: '莓果紅',
+        accentHex: '#fda4af',
+        accentGlow: 'rgba(253, 164, 175, 0.45)',
+        bgTop: 0x2b1020,
+        fogColor: 0x12060d,
+        primaryLight: 0xffb3c1,
+        secondaryLight: 0xf43f5e,
+        dustColor: 0xffccd5,
+        palette: [0xf43f5e, 0xfda4af, 0xfbbf24, 0xfff1f2, 0xbe123c]
+      },
+      pine: {
+        name: '松針綠',
+        accentHex: '#6ee7b7',
+        accentGlow: 'rgba(110, 231, 183, 0.45)',
+        bgTop: 0x0b261d,
+        fogColor: 0x05120e,
+        primaryLight: 0xa7f3d0,
+        secondaryLight: 0x10b981,
+        dustColor: 0xd1fae5,
+        palette: [0x10b981, 0x6ee7b7, 0xfbbf24, 0xef4444, 0xecfdf5]
+      }
+    };
+
+    const DEFAULT_PHOTO_META = [
+      {
+        title: '冬夜壁爐與熱可可',
+        desc: '壁爐裡跳躍的溫暖火光，搭配棉花糖熱可可，願你整個冬天都被溫柔包圍。'
+      },
+      {
+        title: '雪夜麋鹿與極光',
+        desc: '在靜謐的銀白森林裡，閃耀極光與麋鹿捎來遠方的祝福與希望。'
+      },
+      {
+        title: '聖誕薑餅屋與禮物',
+        desc: '掛滿糖霜與彩燈的小屋，裝滿了給摯愛親友的驚喜與甜蜜心意。'
+      }
+    ];
+
+    const appState = {
+      title: '2026 聖誕快樂',
+      message: '願這棵閃耀的聖誕樹，為你帶來一整年的溫暖與奇蹟。',
+      cardTo: '親愛的朋友',
+      cardFrom: '你的摯友',
+      cardBody: '願這棵閃耀的聖誕樹，為你帶來一整年的溫暖與奇蹟。祝聖誕快樂，新年萬事順心！',
+      cardStyle: 'cream',       // 'cream' | 'crimson' | 'midnight'
+      cardStamp: '🎄',
+      theme: 'champagne',
+      isViewerMode: false,
+      morphMode: 'tree',        // 'tree' | 'scatter' | 'qr'
+      weights: { tree: 1, scatter: 0, qr: 0 },
+      customQrUrl: '',          // Custom user-entered URL for QR Code
+      isCustomQrOverridden: false,
+      cameraGuideActive: false,
+      targetCameraPos: new THREE.Vector3(),
+      targetControlsTarget: new THREE.Vector3(),
+      selectedPhotoSlot: 0,
+      photos: [null, null, null],        // Current DataURLs
+      defaultPhotos: [null, null, null], // Original generated DataURLs
+      isRecording: false,
+      mediaRecorder: null,
+      recordedChunks: [],
+      recordSeconds: 0,
+      recordInterval: null,
+      isMusicPlaying: false,
+      cheerWaveTime: -10,       // Timestamp when celebration wave triggered
+      spinBoost: 0              // Extra joyful rotation impulse
+    };
+
+    // Three.js Core Variables
+    let scene, camera, renderer, controls;
+    let treeGroup, topStarGroup, goldDustSystem, snowSystem, qrBackdropPlate;
+    let ribbonSystem;          // Swirling festive aurora ribbons around the tree
+    let fireworks = [];        // Active 3D firework bursts
+    let giftBoxes = [];        // Interactive 3D gift boxes under the tree
+    let wishTags = [];         // Interactive 3D hanging wish tags
+    let magicTrailParticles = []; // Pointer magic stardust trail
+    let hoverWorldPoint = new THREE.Vector3(999, 999, 999);
+    let lastChimeTime = 0;
+    let ambientLight, warmPointLight, topSpotLight, rimLight;
+    let ornamentMeshes = [];   // InstancedMesh objects for 3D ornaments
+    let ornamentData = [];     // Transform data (treePos, scatterPos, qrPos, qrIsDark, rot, scale, meshRef, instanceId)
+    let photoFrames = [];      // 3D Photo Frame Groups
+    let goldDustPositions = { tree: null, scatter: null, qr: null, current: null };
+    let snowVelocities = [];
+    let clock = new THREE.Clock();
+    let raycaster = new THREE.Raycaster();
+    let pointerDownPos = new THREE.Vector2();
+    let currentQrMatrix = null; // 2D boolean array [row][col]
+    let musicSynth = null;
+    let musicLoopId = null;
+
+    function generateQrBooleanMatrix(text) {
+      const safeText = (text && text.trim()) ? text.trim() : window.location.href;
+      try {
+        const tempDiv = document.createElement('div');
+        // Use Low/Medium error correction so matrix stays clean (~25x25 to 33x33) for 1500 particles
+        const qr = new QRCode(tempDiv, {
+          text: safeText,
+          width: 128,
+          height: 128,
+          correctLevel: QRCode.CorrectLevel.L
+        });
+
+        if (qr && qr._oQRCode && qr._oQRCode.modules) {
+          const modules = qr._oQRCode.modules;
+          const count = qr._oQRCode.moduleCount;
+          const matrix = [];
+          for (let r = 0; r < count; r++) {
+            const row = [];
+            for (let c = 0; c < count; c++) {
+              row.push(Boolean(modules[r][c]));
+            }
+            matrix.push(row);
+          }
+          return matrix;
+        }
+      } catch (e) {
+        console.warn('QR matrix extraction fallback:', e);
+      }
+
+      // Fallback 21x21 QR-like finder pattern matrix if text is excessively long
+      const size = 21;
+      const fallback = Array.from({ length: size }, () => Array(size).fill(false));
+      const drawFinder = (r0, c0) => {
+        for (let r = 0; r < 7; r++) {
+          for (let c = 0; c < 7; c++) {
+            const isBorder = r === 0 || r === 6 || c === 0 || c === 6;
+            const isCore = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+            fallback[r0 + r][c0 + c] = isBorder || isCore;
+          }
+        }
+      };
+      drawFinder(0, 0);
+      drawFinder(0, size - 7);
+      drawFinder(size - 7, 0);
+      for (let r = 8; r < size - 8; r++) {
+        for (let c = 8; c < size - 8; c++) {
+          fallback[r][c] = ((r * 7 + c * 13) % 3 === 0);
+        }
+      }
+      return fallback;
+    }
+
+    function recomputeQrPositionsForAllParticles(text) {
+      currentQrMatrix = generateQrBooleanMatrix(text);
+      const size = currentQrMatrix.length;
+
+      // Collect all dark modules (actual QR data/finder squares) and light modules
+      const darkCells = [];
+      const lightCells = [];
+
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          // Check if cell belongs to the 3 corner finder patterns (7x7)
+          const isFinder =
+            (r < 7 && c < 7) ||
+            (r < 7 && c >= size - 7) ||
+            (r >= size - 7 && c < 7);
+
+          if (currentQrMatrix[r][c]) {
+            darkCells.push({ r, c, isFinder });
+          } else {
+            lightCells.push({ r, c });
+          }
+        }
+      }
+
+      if (darkCells.length === 0) darkCells.push({ r: 0, c: 0, isFinder: true });
+
+      // World size of the 3D QR Code board (11.6 x 11.6 units, centered at Y = 1.4)
+      const boardSpan = 11.4;
+      const step = boardSpan / size;
+      const offset = (size - 1) * 0.5;
+      const centerY = 1.4;
+
+      // Map 3D Ornaments onto the Dark Modules of the QR Code!
+      for (let i = 0; i < ornamentData.length; i++) {
+        const d = ornamentData[i];
+        const cell = darkCells[i % darkCells.length];
+
+        // Sub-cell jitter within module so dense particles fill the square solidly
+        const layerIndex = Math.floor(i / darkCells.length);
+        const jitterScale = layerIndex === 0 ? 0.14 : 0.28;
+        const jx = (Math.random() - 0.5) * step * jitterScale;
+        const jy = (Math.random() - 0.5) * step * jitterScale;
+
+        const worldX = (cell.c - offset) * step + jx;
+        const worldY = (offset - cell.r) * step + centerY + jy;
+
+        // Anamorphic Z-depth: Finder markers sit slightly forward, data modules form crisp relief layers
+        // From front Z-axis view, perspective projects onto exact 2D QR grid!
+        const zDepth = cell.isFinder
+          ? 0.45 + (layerIndex % 2) * 0.22
+          : (Math.sin(cell.r * 0.7 + cell.c * 0.5) * 0.45) + (layerIndex - 0.5) * 0.35;
+
+        if (!d.qrPos) d.qrPos = new THREE.Vector3();
+        d.qrPos.set(worldX, worldY, zDepth);
+        d.qrIsFinder = cell.isFinder;
+      }
+
+      // Map Gold Dust particles: 85% reinforce the QR dark modules, 15% form subtle outer border frame
+      if (goldDustPositions && goldDustPositions.qr) {
+        const qrArr = goldDustPositions.qr;
+        const count = qrArr.length / 3;
+        const borderHalf = boardSpan * 0.56;
+
+        for (let i = 0; i < count; i++) {
+          if (i < count * 0.86) {
+            const cell = darkCells[i % darkCells.length];
+            const wx = (cell.c - offset) * step + (Math.random() - 0.5) * step * 0.65;
+            const wy = (offset - cell.r) * step + centerY + (Math.random() - 0.5) * step * 0.65;
+            const wz = (Math.random() - 0.5) * 0.8;
+            qrArr[i * 3] = wx;
+            qrArr[i * 3 + 1] = wy;
+            qrArr[i * 3 + 2] = wz;
+          } else {
+            // Subtle glowing quiet-zone frame around the QR Code
+            const side = i % 4;
+            const t = (Math.random() * 2 - 1) * borderHalf;
+            let bx = 0, by = centerY;
+            if (side === 0) { bx = t; by = centerY + borderHalf; }
+            else if (side === 1) { bx = t; by = centerY - borderHalf; }
+            else if (side === 2) { bx = -borderHalf; by = centerY + t; }
+            else { bx = borderHalf; by = centerY + t; }
+
+            qrArr[i * 3] = bx;
+            qrArr[i * 3 + 1] = by;
+            qrArr[i * 3 + 2] = (Math.random() - 0.5) * 0.5;
+          }
+        }
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 2. ORIGINAL CHRISTMAS ILLUSTRATION GENERATOR (CANVAS 2D)
+     * ============================================================================
+     */
+    function generateDefaultChristmasIllustration(index) {
+      const c = document.createElement('canvas');
+      c.width = 640;
+      c.height = 480;
+      const ctx = c.getContext('2d');
+
+      if (index === 0) {
+        // 1. Cozy Fireplace & Hot Cocoa
+        const bg = ctx.createLinearGradient(0, 0, 0, 480);
+        bg.addColorStop(0, '#2c1512');
+        bg.addColorStop(1, '#59271c');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 640, 480);
+
+        // Warm Fire Glow
+        const glow = ctx.createRadialGradient(320, 310, 20, 320, 310, 260);
+        glow.addColorStop(0, 'rgba(255, 185, 70, 0.85)');
+        glow.addColorStop(0.5, 'rgba(234, 88, 12, 0.35)');
+        glow.addColorStop(1, 'rgba(44, 21, 18, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, 640, 480);
+
+        // Fireplace Arch
+        ctx.fillStyle = '#3b1d17';
+        ctx.fillRect(130, 140, 380, 280);
+        ctx.fillStyle = '#7c2d12';
+        ctx.fillRect(110, 120, 420, 32);
+
+        // Firebox
+        ctx.fillStyle = '#180a08';
+        ctx.beginPath();
+        ctx.roundRect(180, 190, 280, 230, [110, 110, 0, 0]);
+        ctx.fill();
+
+        // Flames
+        const drawFlame = (cx, cy, w, h, color) => {
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy - h);
+          ctx.bezierCurveTo(cx + w, cy - h * 0.3, cx + w * 0.8, cy, cx, cy);
+          ctx.bezierCurveTo(cx - w * 0.8, cy, cx - w, cy - h * 0.3, cx, cy - h);
+          ctx.fill();
+        };
+        drawFlame(320, 395, 75, 145, '#f97316');
+        drawFlame(285, 400, 50, 105, '#fbbf24');
+        drawFlame(355, 400, 50, 115, '#fbbf24');
+        drawFlame(320, 402, 35, 80, '#fef08a');
+
+        // Christmas Stockings hanging on mantel
+        const stockingColors = ['#dc2626', '#15803d', '#d97706'];
+        [185, 320, 455].forEach((sx, i) => {
+          ctx.fillStyle = stockingColors[i];
+          ctx.beginPath();
+          ctx.roundRect(sx - 16, 152, 32, 55, 10);
+          ctx.roundRect(sx - 16, 188, 48, 26, 12);
+          ctx.fill();
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(sx - 19, 148, 38, 14);
+        });
+
+        // Wooden Table & Hot Cocoa Mug
+        ctx.fillStyle = '#451a03';
+        ctx.fillRect(0, 415, 640, 65);
+        ctx.fillStyle = '#e11d48';
+        ctx.beginPath();
+        ctx.roundRect(275, 345, 90, 75, [6, 6, 18, 18]);
+        ctx.fill();
+        // Mug Handle
+        ctx.strokeStyle = '#e11d48';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.arc(365, 382, 20, -Math.PI / 2, Math.PI / 2);
+        ctx.stroke();
+        // Marshmallows & Steam
+        ctx.fillStyle = '#fffbeb';
+        ctx.fillRect(292, 338, 22, 12);
+        ctx.fillRect(322, 336, 22, 14);
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(305, 325);
+        ctx.quadraticCurveTo(295, 300, 310, 280);
+        ctx.moveTo(335, 322);
+        ctx.quadraticCurveTo(345, 295, 330, 275);
+        ctx.stroke();
+
+      } else if (index === 1) {
+        // 2. Snowy Night Reindeer & Aurora
+        const sky = ctx.createLinearGradient(0, 0, 0, 380);
+        sky.addColorStop(0, '#040b1a');
+        sky.addColorStop(0.6, '#0f294a');
+        sky.addColorStop(1, '#1e3a5f');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, 640, 480);
+
+        // Aurora Borealis Ribbons
+        const aurora = ctx.createLinearGradient(0, 40, 640, 220);
+        aurora.addColorStop(0, 'rgba(52, 211, 153, 0)');
+        aurora.addColorStop(0.3, 'rgba(52, 211, 153, 0.55)');
+        aurora.addColorStop(0.6, 'rgba(56, 189, 248, 0.45)');
+        aurora.addColorStop(1, 'rgba(167, 139, 250, 0)');
+        ctx.fillStyle = aurora;
+        ctx.beginPath();
+        ctx.moveTo(0, 140);
+        ctx.bezierCurveTo(180, 40, 420, 210, 640, 90);
+        ctx.lineTo(640, 210);
+        ctx.bezierCurveTo(420, 300, 180, 130, 0, 230);
+        ctx.closePath();
+        ctx.fill();
+
+        // Full Moon
+        ctx.fillStyle = '#fef9c3';
+        ctx.shadowColor = '#fef08a';
+        ctx.shadowBlur = 30;
+        ctx.beginPath();
+        ctx.arc(510, 95, 38, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // Stars
+        ctx.fillStyle = '#ffffff';
+        for (let i = 0; i < 45; i++) {
+          const sx = (i * 137) % 640;
+          const sy = (i * 73) % 240;
+          ctx.beginPath();
+          ctx.arc(sx, sy, (i % 3) * 0.8 + 1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Snowy Hills
+        ctx.fillStyle = '#cbd5e1';
+        ctx.beginPath();
+        ctx.moveTo(0, 340);
+        ctx.quadraticCurveTo(220, 290, 440, 350);
+        ctx.lineTo(640, 330);
+        ctx.lineTo(640, 480);
+        ctx.lineTo(0, 480);
+        ctx.fill();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.moveTo(0, 375);
+        ctx.quadraticCurveTo(340, 325, 640, 385);
+        ctx.lineTo(640, 480);
+        ctx.lineTo(0, 480);
+        ctx.fill();
+
+        // Pine Trees Silhouette
+        const drawPine = (px, py, s) => {
+          ctx.fillStyle = '#0f2942';
+          for (let k = 0; k < 3; k++) {
+            ctx.beginPath();
+            ctx.moveTo(px, py - s * (1.2 - k * 0.25));
+            ctx.lineTo(px - s * 0.45, py - s * (0.4 - k * 0.2));
+            ctx.lineTo(px + s * 0.45, py - s * (0.4 - k * 0.2));
+            ctx.closePath();
+            ctx.fill();
+          }
+        };
+        drawPine(95, 370, 90);
+        drawPine(155, 385, 70);
+        drawPine(550, 375, 85);
+
+        // Cute Stylized Reindeer
+        ctx.fillStyle = '#78350f';
+        // Body & Legs
+        ctx.beginPath();
+        ctx.roundRect(275, 295, 95, 48, 22);
+        ctx.fill();
+        ctx.fillRect(288, 335, 10, 48);
+        ctx.fillRect(348, 335, 10, 48);
+        // Neck & Head
+        ctx.beginPath();
+        ctx.roundRect(345, 250, 24, 58, 10);
+        ctx.roundRect(342, 240, 48, 30, 14);
+        ctx.fill();
+        // Red Nose
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(392, 254, 7, 0, Math.PI * 2);
+        ctx.fill();
+        // Antlers
+        ctx.strokeStyle = '#fde68a';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(355, 242);
+        ctx.lineTo(345, 205);
+        ctx.moveTo(350, 222);
+        ctx.lineTo(335, 215);
+        ctx.moveTo(364, 242);
+        ctx.lineTo(372, 205);
+        ctx.stroke();
+
+      } else {
+        // 3. Gingerbread House & Gifts
+        const bg = ctx.createLinearGradient(0, 0, 0, 480);
+        bg.addColorStop(0, '#1e1b4b');
+        bg.addColorStop(1, '#31102f');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 640, 480);
+
+        // Snow Ground
+        ctx.fillStyle = '#f1f5f9';
+        ctx.fillRect(0, 375, 640, 105);
+
+        // Gingerbread House Walls
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(195, 210, 250, 170);
+
+        // Roof
+        ctx.fillStyle = '#92400e';
+        ctx.beginPath();
+        ctx.moveTo(165, 220);
+        ctx.lineTo(320, 105);
+        ctx.lineTo(475, 220);
+        ctx.closePath();
+        ctx.fill();
+
+        // Icing Snow on Roof
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 14;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(165, 220);
+        ctx.lineTo(320, 105);
+        ctx.lineTo(475, 220);
+        ctx.stroke();
+
+        // Door & Warm Glowing Windows
+        ctx.fillStyle = '#78350f';
+        ctx.beginPath();
+        ctx.roundRect(292, 285, 56, 95, [28, 28, 0, 0]);
+        ctx.fill();
+
+        ctx.fillStyle = '#fde047';
+        ctx.shadowColor = '#facc15';
+        ctx.shadowBlur = 18;
+        ctx.fillRect(222, 250, 46, 46);
+        ctx.fillRect(372, 250, 46, 46);
+        ctx.shadowBlur = 0;
+
+        // Colorful Candy Dots
+        const candyColors = ['#f43f5e', '#38bdf8', '#4ade80', '#facc15'];
+        for (let i = 0; i < 7; i++) {
+          ctx.fillStyle = candyColors[i % candyColors.length];
+          ctx.beginPath();
+          ctx.arc(215 + i * 35, 220, 8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Wrapped Gifts in Front
+        const drawGift = (gx, gy, gw, gh, boxCol, ribCol) => {
+          ctx.fillStyle = boxCol;
+          ctx.fillRect(gx, gy, gw, gh);
+          ctx.fillStyle = ribCol;
+          ctx.fillRect(gx + gw * 0.42, gy, gw * 0.16, gh);
+          ctx.fillRect(gx, gy + gh * 0.4, gw, gh * 0.2);
+        };
+        drawGift(120, 335, 55, 50, '#e11d48', '#fde047');
+        drawGift(460, 330, 62, 55, '#0284c7', '#f8fafc');
+        drawGift(510, 352, 42, 36, '#16a34a', '#fda4af');
+      }
+
+      // Subtle festive border inside photo
+      ctx.strokeStyle = 'rgba(253, 230, 138, 0.45)';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(12, 12, 616, 456);
+
+      return c.toDataURL('image/png');
+    }
+
+    /**
+     * ============================================================================
+     * 3. 3D ORNAMENT GEOMETRY BUILDERS (VOLUMETRIC & FESTIVE)
+     * ============================================================================
+     */
+    function createStarGeometry(outerR = 1, innerR = 0.45, depth = 0.35) {
+      const shape = new THREE.Shape();
+      const spikes = 5;
+      for (let i = 0; i < spikes * 2; i++) {
+        const r = i % 2 === 0 ? outerR : innerR;
+        const angle = (i * Math.PI) / spikes - Math.PI / 2;
+        const x = Math.cos(angle) * r;
+        const y = Math.sin(angle) * r;
+        if (i === 0) shape.moveTo(x, y);
+        else shape.lineTo(x, y);
+      }
+      shape.closePath();
+
+      const extrudeSettings = {
+        depth: depth,
+        bevelEnabled: true,
+        bevelSegments: 2,
+        steps: 1,
+        bevelSize: 0.08,
+        bevelThickness: 0.08
+      };
+      const geo = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+      geo.center();
+      return geo;
+    }
+
+    function createBellGeometry() {
+      // Lathe profile for classic Christmas bell
+      const points = [
+        new THREE.Vector2(0.0, 0.35),
+        new THREE.Vector2(0.12, 0.32),
+        new THREE.Vector2(0.2, 0.15),
+        new THREE.Vector2(0.26, -0.1),
+        new THREE.Vector2(0.36, -0.28),
+        new THREE.Vector2(0.32, -0.32),
+        new THREE.Vector2(0.0, -0.25)
+      ];
+      const geo = new THREE.LatheGeometry(points, 14);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    function createCandyCaneGeometry() {
+      // Curved hook path
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, -0.38, 0),
+        new THREE.Vector3(0, 0.15, 0),
+        new THREE.Vector3(0.08, 0.34, 0),
+        new THREE.Vector3(0.24, 0.36, 0),
+        new THREE.Vector3(0.32, 0.22, 0)
+      ]);
+      return new THREE.TubeGeometry(curve, 14, 0.075, 8, false);
+    }
+
+    function createCandyStripeTexture() {
+      const c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 64;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 64, 64);
+      ctx.fillStyle = '#e11d48';
+      ctx.beginPath();
+      ctx.moveTo(0, 0); ctx.lineTo(32, 0); ctx.lineTo(0, 32); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(64, 0); ctx.lineTo(64, 32); ctx.lineTo(32, 64); ctx.lineTo(0, 64); ctx.fill();
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(1, 5);
+      return tex;
+    }
+
+    function createGiftBoxTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 128, 128);
+      // Gold Ribbon Cross
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(52, 0, 24, 128);
+      ctx.fillRect(0, 52, 128, 24);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createSnowmanGeometry() {
+      // Stacked spheres merged manually via Lathe profile
+      const points = [];
+      // Bottom snowball
+      for (let i = 0; i <= 8; i++) {
+        const a = (i / 8) * Math.PI;
+        points.push(new THREE.Vector2(Math.sin(a) * 0.26, -0.18 - Math.cos(a) * 0.24));
+      }
+      // Head snowball
+      for (let i = 1; i <= 8; i++) {
+        const a = (i / 8) * Math.PI;
+        points.push(new THREE.Vector2(Math.sin(a) * 0.19, 0.16 - Math.cos(a) * 0.18));
+      }
+      // Top hat
+      points.push(new THREE.Vector2(0.22, 0.32));
+      points.push(new THREE.Vector2(0.22, 0.35));
+      points.push(new THREE.Vector2(0.13, 0.35));
+      points.push(new THREE.Vector2(0.13, 0.50));
+      points.push(new THREE.Vector2(0.0, 0.50));
+
+      const geo = new THREE.LatheGeometry(points, 12);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    function createGingerbreadGeometry() {
+      // Cute gingerbread silhouette extruded
+      const shape = new THREE.Shape();
+      shape.absarc(0, 0.24, 0.15, 0, Math.PI * 2, false);
+      const body = new THREE.Shape();
+      body.moveTo(-0.12, 0.12);
+      body.lineTo(-0.30, 0.06);
+      body.lineTo(-0.28, -0.04);
+      body.lineTo(-0.13, 0.0);
+      body.lineTo(-0.16, -0.32);
+      body.lineTo(-0.05, -0.32);
+      body.lineTo(0, -0.14);
+      body.lineTo(0.05, -0.32);
+      body.lineTo(0.16, -0.32);
+      body.lineTo(0.13, 0.0);
+      body.lineTo(0.28, -0.04);
+      body.lineTo(0.30, 0.06);
+      body.lineTo(0.12, 0.12);
+      body.closePath();
+
+      const geo = new THREE.ExtrudeGeometry([shape, body], {
+        depth: 0.1,
+        bevelEnabled: true,
+        bevelSegments: 2,
+        bevelSize: 0.03,
+        bevelThickness: 0.03
+      });
+      geo.center();
+      return geo;
+    }
+
+    /**
+     * ============================================================================
+     * 4. THREE.JS SCENE INITIALIZATION & OBJECT BUILDING
+     * ============================================================================
+     */
+    function initThreeScene() {
+      const container = document.getElementById('canvas-container');
+
+      scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(THEMES.champagne.fogColor, 0.022);
+
+      camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 120);
+      camera.position.set(0, 4.2, isMobileDevice ? 23 : 19.5);
+
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        preserveDrawingBuffer: true
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+      container.innerHTML = '';
+      container.appendChild(renderer.domElement);
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.minDistance = 8;
+      controls.maxDistance = 42;
+      controls.target.set(0, 1.2, 0);
+
+      // Cancel automatic camera guide if user manually drags/zooms
+      controls.addEventListener('start', () => {
+        appState.cameraGuideActive = false;
+      });
+
+      setupLights();
+
+      treeGroup = new THREE.Group();
+      scene.add(treeGroup);
+
+      buildTopStar();
+      buildQrBackdropPlate();
+      buildOrnaments();
+      buildFestiveRibbons();
+      buildUnderTreeGifts();
+      buildPhotoFrames();
+      buildGoldDust();
+      buildSnowfall();
+
+      // Compute initial QR 3D coordinates based on active URL
+      recomputeQrPositionsForAllParticles(getEffectiveQrUrl());
+
+      setupCanvasInteractions();
+    }
+
+    function buildUnderTreeGifts() {
+      // 4 interactive 3D gift boxes placed beneath the tree crown
+      const giftConfigs = [
+        {
+          pos: [-2.4, -7.8, 2.3],
+          size: 1.05,
+          boxColor: 0xe11d48,
+          ribColor: 0xfbbf24,
+          emoji: '🚂',
+          title: '聖誕老人極光特快車頭等艙機票',
+          desc: '憑此金色幸運券，2026 年所有夢想與旅程都將一路順風、直達幸福終點站！',
+          prize: '🎁 拆開紅金禮盒：獲得「聖誕老人極光特快車頭等艙機票」！'
+        },
+        {
+          pos: [2.6, -7.85, 2.0],
+          size: 0.95,
+          boxColor: 0x0284c7,
+          ribColor: 0xf8fafc,
+          emoji: '🌟',
+          title: '2026 全年超級好運加持卡',
+          desc: '來自冬夜北極星的祝福：水逆退散、貴人相助，每天都有意想不到的小確幸！',
+          prize: '✨ 拆開冰藍禮盒：獲得「2026 全年超級好運加持卡」！'
+        },
+        {
+          pos: [-1.8, -7.9, -2.5],
+          size: 0.9,
+          boxColor: 0x15803d,
+          ribColor: 0xfda4af,
+          emoji: '☕',
+          title: '無限續杯棉花糖暖心熱可可券',
+          desc: '無論外面風雪多大，願你手裡永遠捧著溫暖，身邊總有摯友與家人相伴！',
+          prize: '🍫 拆開松綠禮盒：獲得「無限續杯棉花糖暖心熱可可券」！'
+        },
+        {
+          pos: [2.1, -7.8, -2.2],
+          size: 1.1,
+          boxColor: 0xd97706,
+          ribColor: 0xfffbeb,
+          emoji: '💫',
+          title: '聖誕夜心想事成流星兌換券',
+          desc: '閉上眼睛許下一個心願，聖誕樹上的千顆星光將合力為你實現它！',
+          prize: '🌟 拆開琥珀禮盒：獲得「聖誕夜心想事成流星兌換券」！'
+        }
+      ];
+
+      giftConfigs.forEach((cfg, idx) => {
+        const gGroup = new THREE.Group();
+        const s = cfg.size;
+
+        const boxMat = new THREE.MeshStandardMaterial({ color: cfg.boxColor, roughness: 0.35, metalness: 0.2 });
+        const ribMat = new THREE.MeshStandardMaterial({ color: cfg.ribColor, roughness: 0.25, metalness: 0.7 });
+
+        // Base box
+        const baseMesh = new THREE.Mesh(new THREE.BoxGeometry(s, s * 0.8, s), boxMat);
+        baseMesh.userData = { isGiftBox: true, giftIndex: idx };
+        gGroup.add(baseMesh);
+
+        // Vertical ribbons on base
+        const rib1 = new THREE.Mesh(new THREE.BoxGeometry(s * 1.03, s * 0.81, s * 0.18), ribMat);
+        const rib2 = new THREE.Mesh(new THREE.BoxGeometry(s * 0.18, s * 0.81, s * 1.03), ribMat);
+        gGroup.add(rib1, rib2);
+
+        // Animated Lid Group
+        const lidGroup = new THREE.Group();
+        lidGroup.position.y = s * 0.44;
+        const lidMesh = new THREE.Mesh(new THREE.BoxGeometry(s * 1.08, s * 0.18, s * 1.08), boxMat);
+        lidMesh.userData = { isGiftBox: true, giftIndex: idx };
+        const lidRib1 = new THREE.Mesh(new THREE.BoxGeometry(s * 1.1, s * 0.2, s * 0.18), ribMat);
+        const lidRib2 = new THREE.Mesh(new THREE.BoxGeometry(s * 0.18, s * 0.2, s * 1.1), ribMat);
+        const bow = new THREE.Mesh(new THREE.TorusKnotGeometry(s * 0.16, s * 0.045, 32, 8), ribMat);
+        bow.position.y = s * 0.16;
+        lidGroup.add(lidMesh, lidRib1, lidRib2, bow);
+        gGroup.add(lidGroup);
+
+        gGroup.position.set(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
+        gGroup.rotation.y = idx * 0.85 + 0.3;
+        gGroup.userData = {
+          giftIndex: idx,
+          lidGroup,
+          isOpen: false,
+          openProgress: 0,
+          bounceTime: -10,
+          emoji: cfg.emoji,
+          title: cfg.title,
+          desc: cfg.desc,
+          prize: cfg.prize,
+          baseY: cfg.pos[1]
+        };
+
+        treeGroup.add(gGroup);
+        giftBoxes.push(gGroup);
+      });
+    }
+
+    function openWishModal() {
+      openModal('wish-modal');
+      setTimeout(() => document.getElementById('wish-text-input').focus(), 80);
+    }
+
+    function hangNewWishTag() {
+      const input = document.getElementById('wish-text-input');
+      const text = (input.value || '').trim();
+      if (!text) {
+        showToast('請輸入想要掛上聖誕樹的心願文字！', 'warn');
+        return;
+      }
+
+      // Create golden wish tag canvas texture
+      const c = document.createElement('canvas');
+      c.width = 320;
+      c.height = 140;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, 320, 140);
+      grad.addColorStop(0, '#fef3c7');
+      grad.addColorStop(1, '#f59e0b');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(8, 8, 304, 124, 24);
+      ctx.fill();
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(16, 16, 288, 108);
+
+      ctx.fillStyle = '#451a03';
+      ctx.font = 'bold 26px "Noto Serif TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 160, 72);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+
+      const tagGroup = new THREE.Group();
+      const plate = new THREE.Mesh(
+        new THREE.BoxGeometry(1.45, 0.64, 0.06),
+        new THREE.MeshStandardMaterial({ map: tex, metalness: 0.35, roughness: 0.3 })
+      );
+      const string = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.015, 0.015, 0.38, 6),
+        new THREE.MeshBasicMaterial({ color: 0xfde68a })
+      );
+      string.position.y = 0.48;
+      tagGroup.add(plate, string);
+
+      // Place on outer crown of the tree
+      const yNorm = 0.25 + Math.random() * 0.52;
+      const y = (yNorm - 0.5) * PARTICLE_CONFIG.treeHeight;
+      const r = (1 - yNorm) * PARTICLE_CONFIG.treeRadius + 0.55;
+      const angle = -treeGroup.rotation.y + (Math.random() - 0.5) * 1.1; // Hang near front view
+
+      tagGroup.position.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
+      tagGroup.lookAt(tagGroup.position.x * 2, tagGroup.position.y, tagGroup.position.z * 2);
+      tagGroup.userData = { phase: Math.random() * Math.PI * 2, basePos: tagGroup.position.clone() };
+
+      treeGroup.add(tagGroup);
+      wishTags.push(tagGroup);
+
+      spawn3DFirework(tagGroup.position.clone().applyMatrix4(treeGroup.matrixWorld));
+      playSparkleChime(783.99);
+      input.value = '';
+      closeModal('wish-modal');
+      showToast(`🏷️ 已將「${text}」掛上聖誕樹枝頭！`);
+    }
+
+    function buildFestiveRibbons() {
+      // Double-helix glowing energy ribbons spiraling gracefully around the tree
+      const ribbonParticles = isMobileDevice ? 260 : 520;
+      const geo = new THREE.BufferGeometry();
+      const positions = new Float32Array(ribbonParticles * 3);
+      const colors = new Float32Array(ribbonParticles * 3);
+      const t = THEMES[appState.theme];
+      const c1 = new THREE.Color(t.accentHex);
+      const c2 = new THREE.Color(0xffffff);
+
+      for (let i = 0; i < ribbonParticles; i++) {
+        const strand = i % 2; // 2 intertwined strands
+        const frac = Math.floor(i / 2) / (ribbonParticles / 2);
+        const y = (frac - 0.5) * PARTICLE_CONFIG.treeHeight;
+        const maxR = (1 - frac) * (PARTICLE_CONFIG.treeRadius + 0.65) + 0.35;
+        const angle = frac * Math.PI * 7 + strand * Math.PI;
+
+        positions[i * 3] = Math.cos(angle) * maxR;
+        positions[i * 3 + 1] = y;
+        positions[i * 3 + 2] = Math.sin(angle) * maxR;
+
+        const mixCol = strand === 0 ? c1 : c2;
+        colors[i * 3] = mixCol.r;
+        colors[i * 3 + 1] = mixCol.g;
+        colors[i * 3 + 2] = mixCol.b;
+      }
+
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+      const mat = new THREE.PointsMaterial({
+        size: isMobileDevice ? 0.34 : 0.28,
+        map: createGlowParticleTexture(),
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+
+      ribbonSystem = new THREE.Points(geo, mat);
+      ribbonSystem.userData = { count: ribbonParticles };
+      treeGroup.add(ribbonSystem);
+    }
+
+    function spawn3DFirework(originPos = null) {
+      const t = THEMES[appState.theme];
+      const count = isMobileDevice ? 65 : 120;
+      const geo = new THREE.BufferGeometry();
+      const positions = new Float32Array(count * 3);
+      const colors = new Float32Array(count * 3);
+      const velocities = [];
+
+      const center = originPos || new THREE.Vector3(
+        (Math.random() - 0.5) * 14,
+        4 + Math.random() * 6,
+        (Math.random() - 0.5) * 10 - 2
+      );
+
+      const baseHex = t.palette[Math.floor(Math.random() * t.palette.length)];
+      const colA = new THREE.Color(baseHex);
+      const colB = new THREE.Color(0xfffbeb);
+
+      for (let i = 0; i < count; i++) {
+        positions[i * 3] = center.x;
+        positions[i * 3 + 1] = center.y;
+        positions[i * 3 + 2] = center.z;
+
+        const u = Math.random();
+        const v = Math.random();
+        const theta = 2 * Math.PI * u;
+        const phi = Math.acos(2 * v - 1);
+        const speed = 0.08 + Math.random() * 0.14;
+
+        velocities.push(new THREE.Vector3(
+          Math.sin(phi) * Math.cos(theta) * speed,
+          Math.sin(phi) * Math.sin(theta) * speed + 0.03,
+          Math.cos(phi) * speed
+        ));
+
+        const chosen = i % 3 === 0 ? colB : colA;
+        colors[i * 3] = chosen.r;
+        colors[i * 3 + 1] = chosen.g;
+        colors[i * 3 + 2] = chosen.b;
+      }
+
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+      const mat = new THREE.PointsMaterial({
+        size: isMobileDevice ? 0.36 : 0.3,
+        map: createGlowParticleTexture(),
+        vertexColors: true,
+        transparent: true,
+        opacity: 1,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+
+      const points = new THREE.Points(geo, mat);
+      scene.add(points);
+      fireworks.push({ points, velocities, life: 1.0 });
+    }
+
+    function buildQrBackdropPlate() {
+      // Soft translucent dark-contrast backing plate behind the 3D QR particles
+      // Ensures high contrast & reliable phone camera scanning in QR mode!
+      const plateGeo = new THREE.PlaneGeometry(13.2, 13.2);
+      const plateMat = new THREE.MeshBasicMaterial({
+        color: 0x050914,
+        transparent: true,
+        opacity: 0.0,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      qrBackdropPlate = new THREE.Mesh(plateGeo, plateMat);
+      qrBackdropPlate.position.set(0, 1.4, -0.65);
+      treeGroup.add(qrBackdropPlate);
+    }
+
+    function setupLights() {
+      const t = THEMES[appState.theme];
+      ambientLight = new THREE.AmbientLight(0xdbeafe, 0.65);
+      scene.add(ambientLight);
+
+      warmPointLight = new THREE.PointLight(t.primaryLight, 2.4, 32);
+      warmPointLight.position.set(0, 3.5, 0);
+      scene.add(warmPointLight);
+
+      topSpotLight = new THREE.SpotLight(t.primaryLight, 2.2, 45, Math.PI / 4, 0.5);
+      topSpotLight.position.set(6, 16, 10);
+      scene.add(topSpotLight);
+
+      rimLight = new THREE.PointLight(t.secondaryLight, 1.6, 30);
+      rimLight.position.set(-8, -2, -8);
+      scene.add(rimLight);
+    }
+
+    function buildTopStar() {
+      topStarGroup = new THREE.Group();
+      const starGeo = createStarGeometry(1.15, 0.5, 0.35);
+      const starMat = new THREE.MeshStandardMaterial({
+        color: 0xffe082,
+        emissive: 0xf59e0b,
+        emissiveIntensity: 0.75,
+        metalness: 0.85,
+        roughness: 0.18
+      });
+      const starMesh = new THREE.Mesh(starGeo, starMat);
+      starMesh.userData = { isTopStar: true };
+      topStarGroup.add(starMesh);
+
+      // Halo glow ring around top star
+      const haloGeo = new THREE.RingGeometry(1.25, 1.42, 32);
+      const haloMat = new THREE.MeshBasicMaterial({
+        color: 0xfde68a,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.45
+      });
+      const haloMesh = new THREE.Mesh(haloGeo, haloMat);
+      haloMesh.userData = { isTopStar: true };
+      topStarGroup.add(haloMesh);
+
+      topStarGroup.position.set(0, PARTICLE_CONFIG.treeHeight / 2 + 1.15, 0);
+      treeGroup.add(topStarGroup);
+    }
+
+    function buildOrnaments() {
+      const t = THEMES[appState.theme];
+      const total = PARTICLE_CONFIG.ornamentsCount;
+
+      // 6 distinct 3D geometries: Bauble Sphere, Small Star, Bell, Candy Cane, Gift Box, Snowman & Gingerbread
+      const geometries = [
+        new THREE.SphereGeometry(0.24, 14, 14),             // 0: Bauble
+        createStarGeometry(0.28, 0.13, 0.12),               // 1: Star
+        createBellGeometry(),                               // 2: Bell
+        createCandyCaneGeometry(),                          // 3: Candy Cane
+        new THREE.BoxGeometry(0.36, 0.36, 0.36),            // 4: Gift Box
+        createSnowmanGeometry(),                            // 5: Snowman
+        createGingerbreadGeometry()                         // 6: Gingerbread Man
+      ];
+
+      const candyTex = createCandyStripeTexture();
+      const giftTex = createGiftBoxTexture();
+
+      const materials = [
+        new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.78, roughness: 0.2 }),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.85, roughness: 0.18, emissive: 0x451a03, emissiveIntensity: 0.25 }),
+        new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.9, roughness: 0.15 }),
+        new THREE.MeshStandardMaterial({ map: candyTex, roughness: 0.3, metalness: 0.1 }),
+        new THREE.MeshStandardMaterial({ map: giftTex, roughness: 0.35, metalness: 0.25 }),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45, metalness: 0.05 }),
+        new THREE.MeshStandardMaterial({ color: 0xc26d2d, roughness: 0.55, metalness: 0.1 })
+      ];
+
+      // Distribution weights across the 7 ornament types
+      const weights = [0.34, 0.16, 0.12, 0.10, 0.12, 0.08, 0.08];
+      const counts = weights.map(w => Math.floor(total * w));
+      counts[0] += total - counts.reduce((a, b) => a + b, 0);
+
+      ornamentMeshes = geometries.map((geo, idx) => {
+        const im = new THREE.InstancedMesh(geo, materials[idx], counts[idx]);
+        im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        treeGroup.add(im);
+        return im;
+      });
+
+      const dummy = new THREE.Object3D();
+      const colorObj = new THREE.Color();
+
+      let globalIdx = 0;
+      for (let typeIdx = 0; typeIdx < geometries.length; typeIdx++) {
+        const count = counts[typeIdx];
+        const im = ornamentMeshes[typeIdx];
+
+        for (let i = 0; i < count; i++) {
+          // Golden ratio spiral distribution along cone height
+          const frac = (globalIdx + 0.5) / total;
+          const yNorm = Math.pow(frac, 0.88); // Slightly denser near bottom
+          const y = (yNorm - 0.5) * PARTICLE_CONFIG.treeHeight;
+
+          // Cone radius at height yNorm (0 = bottom, 1 = top)
+          const maxR = (1 - yNorm) * PARTICLE_CONFIG.treeRadius;
+          const rShell = maxR * (0.72 + 0.30 * Math.sqrt(Math.random()));
+          const theta = globalIdx * 2.3999632 + (Math.random() - 0.5) * 0.35;
+
+          const treePos = new THREE.Vector3(
+            Math.cos(theta) * rShell,
+            y,
+            Math.sin(theta) * rShell
+          );
+
+          const qrPos = new THREE.Vector3(treePos.x, treePos.y, treePos.z);
+
+          // Star Cluster scattered spherical galaxy coordinates
+          const scatterR = 11 + Math.random() * 14;
+          const u = Math.random();
+          const v = Math.random();
+          const phi = Math.acos(2 * v - 1);
+          const lambda = 2 * Math.PI * u;
+          const scatterPos = new THREE.Vector3(
+            scatterR * Math.sin(phi) * Math.cos(lambda),
+            scatterR * Math.sin(phi) * Math.sin(lambda) * 0.75 + 1.5,
+            scatterR * Math.cos(phi)
+          );
+
+          const baseScale = (0.72 + Math.random() * 0.55) * (isMobileDevice ? 1.12 : 1.0);
+          const rot = new THREE.Euler(
+            (Math.random() - 0.5) * 0.4,
+            Math.random() * Math.PI * 2,
+            (Math.random() - 0.5) * 0.4
+          );
+
+          dummy.position.copy(treePos);
+          dummy.rotation.copy(rot);
+          dummy.scale.setScalar(baseScale);
+          dummy.updateMatrix();
+          im.setMatrixAt(i, dummy.matrix);
+
+          // Apply theme color tint (preserve natural white/brown for snowman, gingerbread, candy cane)
+          if (typeIdx === 5 || typeIdx === 6 || typeIdx === 3) {
+            colorObj.setHex(0xffffff);
+          } else {
+            const hex = t.palette[Math.floor(Math.random() * t.palette.length)];
+            colorObj.setHex(hex);
+          }
+          im.setColorAt(i, colorObj);
+
+          ornamentData.push({
+            typeIdx,
+            instanceId: i,
+            treePos,
+            scatterPos,
+            qrPos,
+            qrIsFinder: false,
+            rot,
+            baseScale,
+            phase: Math.random() * Math.PI * 2
+          });
+
+          globalIdx++;
+        }
+
+        im.instanceMatrix.needsUpdate = true;
+        if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      }
+    }
+
+    function buildPhotoFrames() {
+      // Three photo ornaments arranged around mid-crown of the Christmas tree
+      const frameConfigs = [
+        { y: 1.6, angle: 0.25, radius: 3.45 },
+        { y: -0.6, angle: 2.35, radius: 4.25 },
+        { y: -2.6, angle: 4.45, radius: 4.95 }
+      ];
+
+      frameConfigs.forEach((cfg, idx) => {
+        const dataUrl = appState.photos[idx];
+        const texture = new THREE.TextureLoader().load(dataUrl);
+        texture.encoding = THREE.sRGBEncoding;
+
+        const frameGroup = new THREE.Group();
+
+        // Thin Gold Metallic Frame
+        const borderGeo = new THREE.BoxGeometry(1.76, 1.36, 0.08);
+        const borderMat = new THREE.MeshStandardMaterial({
+          color: 0xfbbf24,
+          metalness: 0.88,
+          roughness: 0.2,
+          emissive: 0x78350f,
+          emissiveIntensity: 0.25
+        });
+        const borderMesh = new THREE.Mesh(borderGeo, borderMat);
+        frameGroup.add(borderMesh);
+
+        // Photo Plane (Front & Back so it looks neat from any angle)
+        const photoGeo = new THREE.PlaneGeometry(1.6, 1.2);
+        const photoMat = new THREE.MeshBasicMaterial({ map: texture });
+        const frontPhoto = new THREE.Mesh(photoGeo, photoMat);
+        frontPhoto.position.z = 0.045;
+        frontPhoto.userData = { isPhotoFrame: true, slotIndex: idx };
+        frameGroup.add(frontPhoto);
+
+        const backPhoto = new THREE.Mesh(photoGeo, photoMat);
+        backPhoto.position.z = -0.045;
+        backPhoto.rotation.y = Math.PI;
+        backPhoto.userData = { isPhotoFrame: true, slotIndex: idx };
+        frameGroup.add(backPhoto);
+
+        // Pine Leaves Sprig Decoration at Top of Frame
+        const leafMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.6 });
+        const leafGeo = new THREE.ConeGeometry(0.14, 0.48, 6);
+        const leftLeaf = new THREE.Mesh(leafGeo, leafMat);
+        leftLeaf.position.set(-0.24, 0.74, 0.05);
+        leftLeaf.rotation.z = 1.05;
+        frameGroup.add(leftLeaf);
+
+        const rightLeaf = new THREE.Mesh(leafGeo, leafMat);
+        rightLeaf.position.set(0.24, 0.74, 0.05);
+        rightLeaf.rotation.z = -1.05;
+        frameGroup.add(rightLeaf);
+
+        // Red Ribbon Bow Knot
+        const bowMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.35 });
+        const bowCenter = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), bowMat);
+        bowCenter.position.set(0, 0.74, 0.07);
+        frameGroup.add(bowCenter);
+
+        const bowLoopGeo = new THREE.ConeGeometry(0.13, 0.26, 8);
+        const bowLeft = new THREE.Mesh(bowLoopGeo, bowMat);
+        bowLeft.position.set(-0.14, 0.74, 0.07);
+        bowLeft.rotation.z = -Math.PI / 2;
+        frameGroup.add(bowLeft);
+
+        const bowRight = new THREE.Mesh(bowLoopGeo, bowMat);
+        bowRight.position.set(0.14, 0.74, 0.07);
+        bowRight.rotation.z = Math.PI / 2;
+        frameGroup.add(bowRight);
+
+        // Tree Position & Outward Facing Orientation
+        const treePos = new THREE.Vector3(
+          Math.cos(cfg.angle) * cfg.radius,
+          cfg.y,
+          Math.sin(cfg.angle) * cfg.radius
+        );
+
+        const scatterPos = new THREE.Vector3(
+          Math.cos(cfg.angle) * 9.5,
+          cfg.y * 1.4 + 1.5,
+          Math.sin(cfg.angle) * 9.5
+        );
+
+        // In QR mode, photo frames orbit gracefully to the sides so they never block the QR scan area
+        const qrSidePositions = [
+          new THREE.Vector3(-8.4, 3.8, 0.3),
+          new THREE.Vector3(8.4, 1.4, 0.3),
+          new THREE.Vector3(-8.4, -1.2, 0.3)
+        ];
+        const qrPos = qrSidePositions[idx];
+
+        frameGroup.position.copy(treePos);
+        frameGroup.lookAt(treePos.x * 2, treePos.y + 0.3, treePos.z * 2);
+
+        frameGroup.userData = {
+          slotIndex: idx,
+          treePos,
+          scatterPos,
+          qrPos,
+          treeQuat: frameGroup.quaternion.clone(),
+          photoMat
+        };
+
+        treeGroup.add(frameGroup);
+        photoFrames.push(frameGroup);
+      });
+    }
+
+    function buildGoldDust() {
+      const count = PARTICLE_CONFIG.goldDustCount;
+      const geo = new THREE.BufferGeometry();
+
+      const treeArr = new Float32Array(count * 3);
+      const scatterArr = new Float32Array(count * 3);
+      const qrArr = new Float32Array(count * 3);
+      const currentArr = new Float32Array(count * 3);
+
+      for (let i = 0; i < count; i++) {
+        const yNorm = Math.random();
+        const y = (yNorm - 0.5) * (PARTICLE_CONFIG.treeHeight + 1.2);
+        const maxR = (1 - yNorm) * (PARTICLE_CONFIG.treeRadius + 0.8);
+        const r = maxR * (0.3 + 0.85 * Math.random());
+        const theta = Math.random() * Math.PI * 2;
+
+        const tx = Math.cos(theta) * r;
+        const ty = y;
+        const tz = Math.sin(theta) * r;
+
+        treeArr[i * 3] = tx;
+        treeArr[i * 3 + 1] = ty;
+        treeArr[i * 3 + 2] = tz;
+
+        currentArr[i * 3] = tx;
+        currentArr[i * 3 + 1] = ty;
+        currentArr[i * 3 + 2] = tz;
+
+        const sr = 8 + Math.random() * 19;
+        const phi = Math.acos(2 * Math.random() - 1);
+        const lam = Math.random() * Math.PI * 2;
+        scatterArr[i * 3] = sr * Math.sin(phi) * Math.cos(lam);
+        scatterArr[i * 3 + 1] = sr * Math.sin(phi) * Math.sin(lam) + 1.5;
+        scatterArr[i * 3 + 2] = sr * Math.cos(phi);
+
+        qrArr[i * 3] = tx;
+        qrArr[i * 3 + 1] = ty;
+        qrArr[i * 3 + 2] = tz;
+      }
+
+      geo.setAttribute('position', new THREE.BufferAttribute(currentArr, 3));
+      goldDustPositions = { tree: treeArr, scatter: scatterArr, qr: qrArr, current: currentArr };
+
+      const sprite = createGlowParticleTexture();
+      const mat = new THREE.PointsMaterial({
+        size: isMobileDevice ? 0.24 : 0.19,
+        map: sprite,
+        color: THEMES[appState.theme].dustColor,
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+
+      goldDustSystem = new THREE.Points(geo, mat);
+      treeGroup.add(goldDustSystem);
+    }
+
+    function buildSnowfall() {
+      const count = PARTICLE_CONFIG.snowCount;
+      const geo = new THREE.BufferGeometry();
+      const pos = new Float32Array(count * 3);
+
+      for (let i = 0; i < count; i++) {
+        pos[i * 3] = (Math.random() - 0.5) * 44;
+        pos[i * 3 + 1] = Math.random() * 28 - 10;
+        pos[i * 3 + 2] = (Math.random() - 0.5) * 44;
+
+        snowVelocities.push({
+          y: 0.025 + Math.random() * 0.045,
+          driftX: (Math.random() - 0.5) * 0.015,
+          driftZ: (Math.random() - 0.5) * 0.015,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+
+      const mat = new THREE.PointsMaterial({
+        size: isMobileDevice ? 0.26 : 0.21,
+        map: createGlowParticleTexture(),
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.78,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+
+      snowSystem = new THREE.Points(geo, mat);
+      scene.add(snowSystem);
+    }
+
+    function createGlowParticleTexture() {
+      const c = document.createElement('canvas');
+      c.width = 32;
+      c.height = 32;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+      g.addColorStop(0, 'rgba(255, 255, 255, 1)');
+      g.addColorStop(0.45, 'rgba(255, 255, 255, 0.6)');
+      g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 32, 32);
+      return new THREE.CanvasTexture(c);
+    }
+
+    /**
+     * ============================================================================
+     * 5. ANIMATION LOOP & 3-STATE SMOOTH MORPHING (TREE <-> STAR CLUSTER <-> QR)
+     * ============================================================================
+     */
+    const tempDummy = new THREE.Object3D();
+    const tempPos = new THREE.Vector3();
+
+    function easeInOutCubic(t) {
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const elapsed = clock.getElapsedTime();
+
+      // 1. Smooth 3-State Morph Transition (tree, scatter, qr)
+      const targets = {
+        tree: appState.morphMode === 'tree' ? 1 : 0,
+        scatter: appState.morphMode === 'scatter' ? 1 : 0,
+        qr: appState.morphMode === 'qr' ? 1 : 0
+      };
+
+      ['tree', 'scatter', 'qr'].forEach(key => {
+        const diff = targets[key] - appState.weights[key];
+        if (Math.abs(diff) > 0.0005) {
+          appState.weights[key] += diff * 0.065;
+        } else {
+          appState.weights[key] = targets[key];
+        }
+      });
+
+      const wTree = easeInOutCubic(appState.weights.tree);
+      const wScatter = easeInOutCubic(appState.weights.scatter);
+      const wQr = easeInOutCubic(appState.weights.qr);
+      const wSum = Math.max(0.0001, wTree + wScatter + wQr);
+      const nTree = wTree / wSum;
+      const nScatter = wScatter / wSum;
+      const nQr = wQr / wSum;
+
+      // 2. Tree Breathing & Rotation (In QR mode, smoothly align treeGroup rotation to 0 so QR faces front!)
+      const waveElapsed = elapsed - appState.cheerWaveTime;
+      const cheerBounce = waveElapsed >= 0 && waveElapsed < 1.8
+        ? Math.sin(waveElapsed * Math.PI * 3) * Math.exp(-waveElapsed * 1.8) * 0.45
+        : 0;
+
+      const breathe = 1 + Math.sin(elapsed * 2.1) * (0.022 * (1 - nQr * 0.75)) + cheerBounce * 0.08;
+      const floatY = Math.sin(elapsed * 1.45) * (0.18 * (1 - nQr * 0.8)) + cheerBounce;
+      treeGroup.scale.setScalar(breathe);
+      treeGroup.position.y = floatY;
+
+      if (appState.morphMode === 'qr' || nQr > 0.4) {
+        // Normalize angle to [-PI, PI] and smoothly untwist to 0 rad (facing +Z front)
+        const currentY = ((treeGroup.rotation.y + Math.PI) % (Math.PI * 2)) - Math.PI;
+        treeGroup.rotation.y = currentY * (1 - 0.08 * nQr);
+      } else {
+        appState.spinBoost *= 0.94;
+        const baseSpin = appState.morphMode === 'scatter' ? 0.0022 : 0.0046;
+        treeGroup.rotation.y += baseSpin + appState.spinBoost;
+      }
+
+      // Animate Swirling Festive Aurora Ribbons
+      if (ribbonSystem) {
+        const rPos = ribbonSystem.geometry.attributes.position.array;
+        const rCount = ribbonSystem.userData.count;
+        const visibleRatio = Math.max(0, 1 - nQr * 1.4 - nScatter * 0.6);
+        ribbonSystem.visible = visibleRatio > 0.02;
+        ribbonSystem.material.opacity = 0.88 * visibleRatio;
+
+        if (ribbonSystem.visible) {
+          for (let i = 0; i < rCount; i++) {
+            const strand = i % 2;
+            const frac = Math.floor(i / 2) / (rCount / 2);
+            const flowFrac = (frac + elapsed * 0.14) % 1;
+            const y = (flowFrac - 0.5) * PARTICLE_CONFIG.treeHeight;
+            const maxR = (1 - flowFrac) * (PARTICLE_CONFIG.treeRadius + 0.65) + 0.35 + Math.sin(elapsed * 3 + flowFrac * 10) * 0.14;
+            const angle = flowFrac * Math.PI * 7 + strand * Math.PI - elapsed * 1.35;
+
+            rPos[i * 3] = Math.cos(angle) * maxR;
+            rPos[i * 3 + 1] = y;
+            rPos[i * 3 + 2] = Math.sin(angle) * maxR;
+          }
+          ribbonSystem.geometry.attributes.position.needsUpdate = true;
+        }
+      }
+
+      // Animate 3D Fireworks
+      for (let f = fireworks.length - 1; f >= 0; f--) {
+        const fw = fireworks[f];
+        fw.life -= 0.016;
+        if (fw.life <= 0) {
+          scene.remove(fw.points);
+          fw.points.geometry.dispose();
+          fw.points.material.dispose();
+          fireworks.splice(f, 1);
+          continue;
+        }
+        const posArr = fw.points.geometry.attributes.position.array;
+        for (let p = 0; p < fw.velocities.length; p++) {
+          const vel = fw.velocities[p];
+          vel.y -= 0.0022; // gentle gravity
+          vel.multiplyScalar(0.985);
+          posArr[p * 3] += vel.x;
+          posArr[p * 3 + 1] += vel.y;
+          posArr[p * 3 + 2] += vel.z;
+        }
+        fw.points.geometry.attributes.position.needsUpdate = true;
+        fw.points.material.opacity = Math.max(0, fw.life);
+      }
+
+      // Smooth Camera Auto-Guide when entering QR Mode
+      if (appState.cameraGuideActive) {
+        camera.position.lerp(appState.targetCameraPos, 0.075);
+        controls.target.lerp(appState.targetControlsTarget, 0.075);
+        if (camera.position.distanceTo(appState.targetCameraPos) < 0.05) {
+          appState.cameraGuideActive = false;
+        }
+      }
+
+      // QR Contrast Backdrop Plate Opacity
+      if (qrBackdropPlate) {
+        qrBackdropPlate.material.opacity = nQr * 0.82;
+      }
+
+      // Top Star Sparkle Rotation (perches gracefully above QR board in QR mode)
+      if (topStarGroup) {
+        topStarGroup.rotation.y = elapsed * 0.9;
+        const targetStarY = (PARTICLE_CONFIG.treeHeight / 2 + 1.15) * (1 - nQr) + 8.35 * nQr;
+        topStarGroup.position.y = targetStarY;
+        const starScale = (1 - nScatter * 0.35 - nQr * 0.25) * (1 + Math.sin(elapsed * 3.2) * 0.07);
+        topStarGroup.scale.setScalar(Math.max(0.01, starScale));
+      }
+
+      // 3. Update Instanced Ornaments Positions (3-Way Blend: Tree + Scatter + QR Matrix)
+      for (let i = 0; i < ornamentData.length; i++) {
+        const d = ornamentData[i];
+        tempPos.set(
+          d.treePos.x * nTree + d.scatterPos.x * nScatter + d.qrPos.x * nQr,
+          d.treePos.y * nTree + d.scatterPos.y * nScatter + d.qrPos.y * nQr,
+          d.treePos.z * nTree + d.scatterPos.z * nScatter + d.qrPos.z * nQr
+        );
+
+        // Lively floating + upward cheer ripple wave
+        const floatAmp = (0.065 * nTree + 0.28 * nScatter + 0.012 * nQr);
+        tempPos.y += Math.sin(elapsed * 2.4 + d.phase) * floatAmp;
+
+        // Interactive pointer proximity wind-chime ripple!
+        const distToPointer = tempPos.distanceTo(hoverWorldPoint);
+        let pointerNudge = 0;
+        if (distToPointer < 2.6 && nQr < 0.3) {
+          const strength = (1 - distToPointer / 2.6);
+          pointerNudge = strength * 0.42;
+          tempPos.x += (tempPos.x - hoverWorldPoint.x) * pointerNudge * 0.35;
+          tempPos.z += (tempPos.z - hoverWorldPoint.z) * pointerNudge * 0.35;
+          tempPos.y += Math.sin(elapsed * 18 + d.phase) * pointerNudge * 0.22;
+        }
+
+        let wavePop = 0;
+        if (waveElapsed >= 0 && waveElapsed < 2.2) {
+          const normH = (d.treePos.y + PARTICLE_CONFIG.treeHeight * 0.5) / PARTICLE_CONFIG.treeHeight;
+          const distToWave = Math.abs(normH - waveElapsed * 0.85);
+          if (distToWave < 0.22) {
+            wavePop = Math.cos((distToWave / 0.22) * (Math.PI * 0.5)) * 0.35 * (1 - nQr);
+            tempPos.x *= 1 + wavePop * 0.25;
+            tempPos.z *= 1 + wavePop * 0.25;
+          }
+        }
+
+        tempDummy.position.copy(tempPos);
+        tempDummy.rotation.set(
+          (d.rot.x + Math.sin(elapsed * 1.6 + d.phase) * 0.14 + pointerNudge * 0.8) * (1 - nQr),
+          (d.rot.y + elapsed * 0.55) * (1 - nQr),
+          (d.rot.z + Math.cos(elapsed * 1.4 + d.phase) * 0.1 + pointerNudge * 0.8) * (1 - nQr)
+        );
+        // Slightly uniform crisp scale in QR mode for sharp module contrast
+        const qrScale = d.qrIsFinder ? 0.92 : 0.82;
+        const pulseScale = 1 + Math.sin(elapsed * 3.0 + d.phase) * 0.08 * (1 - nQr) + wavePop + pointerNudge * 0.25;
+        const finalScale = d.baseScale * pulseScale * (1 - nQr) + qrScale * nQr;
+        tempDummy.scale.setScalar(finalScale);
+        tempDummy.updateMatrix();
+
+        ornamentMeshes[d.typeIdx].setMatrixAt(d.instanceId, tempDummy.matrix);
+      }
+      ornamentMeshes.forEach(im => { im.instanceMatrix.needsUpdate = true; });
+
+      // Animate Interactive Under-Tree Gift Boxes & Wish Tags
+      giftBoxes.forEach((gBox, idx) => {
+        const ud = gBox.userData;
+        gBox.visible = nQr < 0.5;
+        const targetOpen = ud.isOpen ? 1 : 0;
+        ud.openProgress += (targetOpen - ud.openProgress) * 0.12;
+        ud.lidGroup.position.y = (0.44 + ud.openProgress * 0.55) * gBox.scale.y;
+        ud.lidGroup.rotation.z = ud.openProgress * 0.56;
+        ud.lidGroup.position.x = -ud.openProgress * 0.26;
+
+        const bounceElapsed = elapsed - (ud.bounceTime || -10);
+        const unwrapHop = bounceElapsed >= 0 && bounceElapsed < 1.0
+          ? Math.abs(Math.sin(bounceElapsed * Math.PI * 3)) * Math.exp(-bounceElapsed * 2.5) * 0.65
+          : 0;
+        gBox.position.y = ud.baseY + Math.abs(Math.sin(elapsed * 2.5 + idx)) * 0.08 + unwrapHop;
+      });
+
+      wishTags.forEach(tag => {
+        tag.visible = nQr < 0.5 && nScatter < 0.5;
+        tag.rotation.z = Math.sin(elapsed * 2.4 + tag.userData.phase) * 0.14;
+      });
+
+      // Animate Pointer Magic Trail Particles
+      for (let m = magicTrailParticles.length - 1; m >= 0; m--) {
+        const mp = magicTrailParticles[m];
+        mp.life -= 0.03;
+        if (mp.life <= 0) {
+          scene.remove(mp.mesh);
+          mp.mesh.geometry.dispose();
+          mp.mesh.material.dispose();
+          magicTrailParticles.splice(m, 1);
+          continue;
+        }
+        mp.mesh.position.add(mp.vel);
+        mp.mesh.scale.setScalar(mp.life);
+        mp.mesh.material.opacity = mp.life;
+      }
+
+      // 4. Update 3 Photo Frames Smooth 3-Way Morph
+      photoFrames.forEach((frame, idx) => {
+        const ud = frame.userData;
+        frame.position.set(
+          ud.treePos.x * nTree + ud.scatterPos.x * nScatter + ud.qrPos.x * nQr,
+          ud.treePos.y * nTree + ud.scatterPos.y * nScatter + ud.qrPos.y * nQr,
+          ud.treePos.z * nTree + ud.scatterPos.z * nScatter + ud.qrPos.z * nQr
+        );
+        frame.position.y += Math.sin(elapsed * 1.5 + idx * 1.8) * 0.06;
+
+        if (nQr > 0.5) {
+          frame.rotation.set(0, 0, 0);
+          frame.scale.setScalar(isMobileDevice ? 0.001 : 0.78); // Hide side frames on narrow mobile so QR fills screen cleanly
+        } else if (nScatter > 0.25) {
+          frame.scale.setScalar(1);
+          frame.lookAt(camera.position);
+        } else {
+          frame.scale.setScalar(1);
+          frame.quaternion.slerp(ud.treeQuat, 0.15);
+        }
+      });
+
+      // 5. Update Gold Dust Particle Positions (3-Way Blend)
+      if (goldDustSystem && goldDustPositions.current) {
+        const cur = goldDustPositions.current;
+        const tr = goldDustPositions.tree;
+        const sc = goldDustPositions.scatter;
+        const qr = goldDustPositions.qr;
+        for (let i = 0; i < cur.length; i += 3) {
+          cur[i] = tr[i] * nTree + sc[i] * nScatter + qr[i] * nQr;
+          cur[i + 1] = tr[i + 1] * nTree + sc[i + 1] * nScatter + qr[i + 1] * nQr + Math.sin(elapsed * 2 + i) * (0.02 * (1 - nQr * 0.7));
+          cur[i + 2] = tr[i + 2] * nTree + sc[i + 2] * nScatter + qr[i + 2] * nQr;
+        }
+        goldDustSystem.geometry.attributes.position.needsUpdate = true;
+      }
+
+      // 6. Update Dynamic Snowfall
+      if (snowSystem) {
+        const sPos = snowSystem.geometry.attributes.position.array;
+        for (let i = 0; i < snowVelocities.length; i++) {
+          const v = snowVelocities[i];
+          const idx = i * 3;
+          sPos[idx + 1] -= v.y;
+          sPos[idx] += Math.sin(elapsed + v.phase) * 0.012 + v.driftX;
+          sPos[idx + 2] += Math.cos(elapsed + v.phase) * 0.012 + v.driftZ;
+
+          if (sPos[idx + 1] < -10) {
+            sPos[idx + 1] = 18;
+            sPos[idx] = (Math.random() - 0.5) * 44;
+            sPos[idx + 2] = (Math.random() - 0.5) * 44;
+          }
+        }
+        snowSystem.geometry.attributes.position.needsUpdate = true;
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    /**
+     * ============================================================================
+     * 6. RAYCASTING & PHOTO INTERACTION (CLICK 3D PHOTO -> LIGHTBOX)
+     * ============================================================================
+     */
+    function setupCanvasInteractions() {
+      const dom = renderer.domElement;
+
+      dom.addEventListener('pointermove', (e) => {
+        const rect = dom.getBoundingClientRect();
+        const mouse = new THREE.Vector2(
+          ((e.clientX - rect.left) / rect.width) * 2 - 1,
+          -((e.clientY - rect.top) / rect.height) * 2 + 1
+        );
+        raycaster.setFromCamera(mouse, camera);
+
+        // Project pointer ray onto tree's central Z plane for wind-chime ornament interaction
+        const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1).applyQuaternion(camera.quaternion), 0);
+        const hitPt = new THREE.Vector3();
+        if (raycaster.ray.intersectPlane(plane, hitPt)) {
+          const localPt = treeGroup.worldToLocal(hitPt.clone());
+          hoverWorldPoint.copy(localPt);
+
+          // If pointer is brushing close to the tree crown, play soft wind-chime notes & emit stardust
+          if (localPt.length() < 7.5 && Math.random() < 0.45) {
+            spawnMagicTrailSpark(hitPt);
+            const now = performance.now();
+            if (now - lastChimeTime > 260) {
+              lastChimeTime = now;
+              const notes = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
+              playSparkleChime(notes[Math.floor(Math.random() * notes.length)]);
+            }
+          }
+        }
+      });
+
+      dom.addEventListener('pointerdown', (e) => {
+        pointerDownPos.set(e.clientX, e.clientY);
+      });
+
+      dom.addEventListener('pointerup', (e) => {
+        const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+        if (dist > 6) return; // Ignore drag rotations
+
+        const rect = dom.getBoundingClientRect();
+        const mouse = new THREE.Vector2(
+          ((e.clientX - rect.left) / rect.width) * 2 - 1,
+          -((e.clientY - rect.top) / rect.height) * 2 + 1
+        );
+
+        raycaster.setFromCamera(mouse, camera);
+
+        // 1. Check Photo Frames
+        const photoTargets = [];
+        photoFrames.forEach(fg => fg.children.forEach(child => photoTargets.push(child)));
+        const photoHits = raycaster.intersectObjects(photoTargets, false);
+        if (photoHits.length > 0) {
+          let obj = photoHits[0].object;
+          while (obj && obj.userData.slotIndex === undefined) obj = obj.parent;
+          if (obj && obj.userData.slotIndex !== undefined) {
+            openPhotoLightbox(obj.userData.slotIndex);
+            return;
+          }
+        }
+
+        // 2. Check Top Star (Wish Upon a Star!)
+        if (topStarGroup) {
+          const starHits = raycaster.intersectObjects(topStarGroup.children, false);
+          if (starHits.length > 0) {
+            triggerStarWishFortune();
+            return;
+          }
+        }
+
+        // 3. Check Interactive Gift Boxes under the tree
+        const giftTargets = [];
+        giftBoxes.forEach(gb => gb.traverse(c => { if (c.isMesh) giftTargets.push(c); }));
+        const giftHits = raycaster.intersectObjects(giftTargets, false);
+        if (giftHits.length > 0) {
+          let obj = giftHits[0].object;
+          while (obj && obj.userData.giftIndex === undefined) obj = obj.parent;
+          if (obj && obj.userData.giftIndex !== undefined) {
+            toggleGiftBoxOpen(obj);
+            return;
+          }
+        }
+      });
+    }
+
+    function spawnMagicTrailSpark(worldPos) {
+      if (magicTrailParticles.length > 45) return;
+      const t = THEMES[appState.theme];
+      const sparkMat = new THREE.MeshBasicMaterial({
+        color: t.accentHex,
+        transparent: true,
+        opacity: 0.95
+      });
+      const spark = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), sparkMat);
+      spark.position.copy(worldPos);
+      scene.add(spark);
+      magicTrailParticles.push({
+        mesh: spark,
+        vel: new THREE.Vector3(
+          (Math.random() - 0.5) * 0.04,
+          0.02 + Math.random() * 0.03,
+          (Math.random() - 0.5) * 0.04
+        ),
+        life: 1.0
+      });
+    }
+
+    function triggerStarWishFortune() {
+      const fortunes = [
+        '🌟 樹頂星光籤：【上上吉】2026 年你的所有努力都將閃閃發光，心想事成！',
+        '✨ 樹頂星光籤：【奇蹟降臨】近期將迎來意想不到的好消息與溫暖重逢！',
+        '🎄 樹頂星光籤：【平安順遂】一整年都有貴人相伴，健康快樂、萬事如意！',
+        '💫 樹頂星光籤：【夢想起飛】勇敢踏出第一步，聖誕老人已為你點亮綠燈！'
+      ];
+      const msg = fortunes[Math.floor(Math.random() * fortunes.length)];
+      appState.cheerWaveTime = clock.getElapsedTime();
+      if (appState.morphMode !== 'qr') {
+        appState.spinBoost = 0.095;
+      }
+      spawn3DFirework(new THREE.Vector3(0, PARTICLE_CONFIG.treeHeight / 2 + 1.5, 0));
+      playSparkleChime(880);
+      showToast(msg);
+    }
+
+    function toggleGiftBoxOpen(giftGroup, forceOpen = false) {
+      const ud = giftGroup.userData;
+      ud.isOpen = forceOpen ? true : !ud.isOpen;
+      ud.bounceTime = clock.getElapsedTime();
+
+      const worldPos = new THREE.Vector3();
+      giftGroup.getWorldPosition(worldPos);
+      worldPos.y += 0.6;
+      spawn3DFirework(worldPos);
+      playSparkleChime(ud.isOpen ? 783.99 : 523.25);
+
+      updateGiftCounterBadge();
+
+      if (ud.isOpen) {
+        document.getElementById('gift-modal-badge').textContent = `聖誕樹下驚喜禮盒 #${ud.giftIndex + 1}`;
+        document.getElementById('gift-modal-emoji').textContent = ud.emoji;
+        document.getElementById('gift-modal-title').textContent = ud.title;
+        document.getElementById('gift-modal-desc').textContent = ud.desc;
+        openModal('gift-modal');
+        showToast(ud.prize);
+      } else {
+        showToast('🎀 已重新繫好聖誕禮物盒緞帶');
+      }
+    }
+
+    function updateGiftCounterBadge() {
+      const badge = document.getElementById('gift-counter-badge');
+      if (!badge || !giftBoxes.length) return;
+      const openedCount = giftBoxes.filter(g => g.userData.isOpen).length;
+      badge.textContent = `(${openedCount}/${giftBoxes.length})`;
+    }
+
+    function openNextUnopenedGift() {
+      if (!giftBoxes.length) return;
+      if (appState.morphMode === 'qr') {
+        setMorphMode('tree');
+      }
+      const nextGift = giftBoxes.find(g => !g.userData.isOpen) || giftBoxes[Math.floor(Math.random() * giftBoxes.length)];
+      toggleGiftBoxOpen(nextGift, true);
+    }
+
+    function resetAllGiftBoxes() {
+      giftBoxes.forEach(g => {
+        g.userData.isOpen = false;
+      });
+      updateGiftCounterBadge();
+      closeModal('gift-modal');
+      playSparkleChime(523.25);
+      showToast('🎀 已將樹下 4 個聖誕禮物盒重新包裝好囉！');
+    }
+
+    function replaceSlotDirectly(event, slotIndex) {
+      const file = event.target.files[0];
+      if (!file) return;
+      resizeAndCropImage(file, (dataUrl) => {
+        updatePhotoSlotTexture(slotIndex, dataUrl, true);
+        showToast(`已更新相框 #${slotIndex + 1} 照片`);
+      });
+      event.target.value = '';
+    }
+
+    function openPhotoLightbox(slotIndex) {
+      appState.selectedPhotoSlot = slotIndex;
+      const meta = DEFAULT_PHOTO_META[slotIndex] || { title: `聖誕相框 #${slotIndex + 1}`, desc: '' };
+      document.getElementById('lightbox-slot-badge').textContent = `相框 #${slotIndex + 1}`;
+      document.getElementById('lightbox-title').textContent = meta.title;
+      document.getElementById('lightbox-desc').textContent = meta.desc;
+      document.getElementById('lightbox-img').src = appState.photos[slotIndex];
+      openModal('lightbox-modal');
+    }
+
+    function resizeAndCropImage(file, callback) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 640;
+          canvas.height = 480;
+          const ctx = canvas.getContext('2d');
+          const targetRatio = 4 / 3;
+          const imgRatio = img.width / img.height;
+          let sx = 0, sy = 0, sw = img.width, sh = img.height;
+          if (imgRatio > targetRatio) {
+            sw = img.height * targetRatio;
+            sx = (img.width - sw) / 2;
+          } else {
+            sh = img.width / targetRatio;
+            sy = (img.height - sh) / 2;
+          }
+          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, 640, 480);
+          callback(canvas.toDataURL('image/jpeg', 0.88));
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function updatePhotoSlotTexture(slotIndex, dataUrl, saveToLocal = true) {
+      appState.photos[slotIndex] = dataUrl;
+      if (saveToLocal) {
+        try {
+          localStorage.setItem(`xmas2026_photo_${slotIndex}`, dataUrl);
+        } catch (e) {
+          console.warn('LocalStorage quota exceeded:', e);
+        }
+      }
+      if (photoFrames[slotIndex]) {
+        const tex = new THREE.TextureLoader().load(dataUrl);
+        tex.encoding = THREE.sRGBEncoding;
+        photoFrames[slotIndex].userData.photoMat.map = tex;
+        photoFrames[slotIndex].userData.photoMat.needsUpdate = true;
+      }
+      if (appState.selectedPhotoSlot === slotIndex) {
+        const lbImg = document.getElementById('lightbox-img');
+        if (lbImg) lbImg.src = dataUrl;
+      }
+      renderPhotoManagerGrid();
+    }
+
+    function handleSinglePhotoUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      resizeAndCropImage(file, (dataUrl) => {
+        updatePhotoSlotTexture(appState.selectedPhotoSlot, dataUrl, true);
+        showToast(`已成功替換相框 #${appState.selectedPhotoSlot + 1} 照片！`);
+      });
+      event.target.value = '';
+    }
+
+    function handleBatchPhotoUpload(event) {
+      const files = Array.from(event.target.files || []).slice(0, 3);
+      if (!files.length) return;
+      files.forEach((file, idx) => {
+        resizeAndCropImage(file, (dataUrl) => {
+          updatePhotoSlotTexture(idx, dataUrl, true);
+        });
+      });
+      showToast(`已成功上傳 ${files.length} 張照片至聖誕樹！`);
+      if (event.target && 'value' in event.target) event.target.value = '';
+    }
+
+    function resetSinglePhoto() {
+      const idx = appState.selectedPhotoSlot;
+      localStorage.removeItem(`xmas2026_photo_${idx}`);
+      updatePhotoSlotTexture(idx, appState.defaultPhotos[idx], false);
+      showToast(`相框 #${idx + 1} 已恢復預設聖誕插畫`);
+    }
+
+    function resetAllPhotos() {
+      for (let i = 0; i < 3; i++) {
+        localStorage.removeItem(`xmas2026_photo_${i}`);
+        updatePhotoSlotTexture(i, appState.defaultPhotos[i], false);
+      }
+      showToast('已將全部相框恢復為預設聖誕插畫');
+    }
+
+    function renderPhotoManagerGrid() {
+      const grid = document.getElementById('photo-slots-grid');
+      if (!grid) return;
+      grid.innerHTML = '';
+      for (let i = 0; i < 3; i++) {
+        const meta = DEFAULT_PHOTO_META[i];
+        const card = document.createElement('div');
+        card.className = 'bg-white/5 border border-white/10 rounded-2xl p-3 flex flex-col gap-2';
+        card.innerHTML = `
+          <div class="relative aspect-[4/3] rounded-xl overflow-hidden border border-amber-300/35 bg-slate-950">
+            <img src="${appState.photos[i]}" alt="相框 #${i + 1}" class="w-full h-full object-cover" />
+            <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] bg-black/65 text-amber-200 border border-amber-300/30">相框 #${i + 1}</span>
+          </div>
+          <p class="text-xs font-bold text-white truncate">${meta.title}</p>
+          <label class="btn-control w-full py-1.5 px-2.5 rounded-xl text-xs text-center text-amber-200 cursor-pointer">
+            <i class="fa-solid fa-upload mr-1"></i>替換照片
+            <input type="file" accept="image/*" class="hidden" onchange="replaceSlotDirectly(event, ${i})" />
+          </label>
+        `;
+        grid.appendChild(card);
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 7. THEME SWITCHING & MORPH STATE CONTROLS
+     * ============================================================================
+     */
+    function setTheme(themeKey, silent = false) {
+      if (!THEMES[themeKey]) return;
+      appState.theme = themeKey;
+      const t = THEMES[themeKey];
+
+      // Update CSS Custom Properties
+      document.documentElement.style.setProperty('--accent-color', t.accentHex);
+      document.documentElement.style.setProperty('--accent-glow', t.accentGlow);
+      document.body.style.background = `radial-gradient(circle at 50% 35%, #${t.bgTop.toString(16).padStart(6, '0')} 0%, #070b14 68%, #030509 100%)`;
+
+      // Update UI Dots & Labels
+      document.querySelectorAll('.theme-dot').forEach(btn => {
+        const isSelected = btn.dataset.themeBtn === themeKey;
+        btn.classList.toggle('ring-2', isSelected);
+        btn.classList.toggle('ring-white', isSelected);
+        btn.classList.toggle('opacity-75', !isSelected);
+      });
+      const labelEl = document.getElementById('current-theme-label');
+      if (labelEl) labelEl.textContent = t.name;
+
+      // Update Share Modal Theme Buttons if open
+      document.querySelectorAll('.share-theme-btn').forEach(btn => {
+        const active = btn.dataset.shareTheme === themeKey;
+        btn.className = active
+          ? 'share-theme-btn px-3 py-2 rounded-xl border border-amber-300 bg-amber-400/20 text-xs font-bold text-white flex items-center gap-2 cursor-pointer'
+          : 'share-theme-btn px-3 py-2 rounded-xl border border-white/15 bg-white/5 text-xs font-medium text-slate-300 flex items-center gap-2 cursor-pointer';
+      });
+
+      // Update 3D Scene Lights, Fog, Dust & Ornament Colors
+      if (scene) {
+        scene.fog.color.setHex(t.fogColor);
+        warmPointLight.color.setHex(t.primaryLight);
+        topSpotLight.color.setHex(t.primaryLight);
+        rimLight.color.setHex(t.secondaryLight);
+
+        if (goldDustSystem) {
+          goldDustSystem.material.color.setHex(t.dustColor);
+        }
+
+        if (ribbonSystem) {
+          const rColors = ribbonSystem.geometry.attributes.color.array;
+          const c1 = new THREE.Color(t.accentHex);
+          const c2 = new THREE.Color(0xffffff);
+          for (let i = 0; i < ribbonSystem.userData.count; i++) {
+            const mixCol = i % 2 === 0 ? c1 : c2;
+            rColors[i * 3] = mixCol.r;
+            rColors[i * 3 + 1] = mixCol.g;
+            rColors[i * 3 + 2] = mixCol.b;
+          }
+          ribbonSystem.geometry.attributes.color.needsUpdate = true;
+        }
+
+        const colorObj = new THREE.Color();
+        for (let i = 0; i < ornamentData.length; i++) {
+          const d = ornamentData[i];
+          const im = ornamentMeshes[d.typeIdx];
+          if (d.typeIdx === 5 || d.typeIdx === 6 || d.typeIdx === 3) {
+            colorObj.setHex(0xffffff);
+          } else {
+            const hex = t.palette[i % t.palette.length];
+            colorObj.setHex(hex);
+          }
+          im.setColorAt(d.instanceId, colorObj);
+        }
+        ornamentMeshes.forEach(im => {
+          if (im.instanceColor) im.instanceColor.needsUpdate = true;
+        });
+      }
+
+      if (!silent) {
+        playSparkleChime(523.25);
+        showToast(`已切換為「${t.name}」主題配色`);
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 7.5 FESTIVE MUSIC BOX & INTERACTIVE CELEBRATION EFFECTS (TONE.JS)
+     * ============================================================================
+     */
+    function initMusicSynth() {
+      if (musicSynth) return;
+      musicSynth = new Tone.PolySynth(Tone.Synth, {
+        oscillator: { type: 'sine' },
+        envelope: {
+          attack: 0.015,
+          decay: 0.35,
+          sustain: 0.15,
+          release: 1.1
+        },
+        volume: -10
+      }).toDestination();
+    }
+
+    function playSparkleChime(freq = 659.25) {
+      try {
+        if (typeof Tone === 'undefined') return;
+        if (Tone.context.state !== 'running') {
+          Tone.start();
+        }
+        initMusicSynth();
+        const now = Tone.now();
+        musicSynth.triggerAttackRelease(freq, '16n', now);
+        musicSynth.triggerAttackRelease(freq * 1.25, '16n', now + 0.07);
+        musicSynth.triggerAttackRelease(freq * 1.5, '8n', now + 0.14);
+      } catch (e) {
+        // Ignore audio policy errors before user gesture
+      }
+    }
+
+    async function toggleFestiveMusic() {
+      try {
+        if (typeof Tone === 'undefined') {
+          showToast('音訊引擎載入中，請稍候再試', 'warn');
+          return;
+        }
+        await Tone.start();
+        initMusicSynth();
+
+        const btn = document.getElementById('music-toggle-btn');
+        const label = document.getElementById('music-label');
+
+        if (appState.isMusicPlaying) {
+          appState.isMusicPlaying = false;
+          if (musicLoopId) clearInterval(musicLoopId);
+          btn.classList.remove('border-amber-300', 'bg-amber-400/20');
+          if (label) label.textContent = '音樂盒';
+          showToast('已暫停聖誕八音盒旋律');
+          return;
+        }
+
+        // Cheerful "Jingle Bells" + "We Wish You a Merry Christmas" Music Box Sequence
+        const melody = [
+          // Jingle Bells chorus
+          ['E5', 260], ['E5', 260], ['E5', 520],
+          ['E5', 260], ['E5', 260], ['E5', 520],
+          ['E5', 260], ['G5', 260], ['C5', 360], ['D5', 180], ['E5', 780],
+          ['F5', 260], ['F5', 260], ['F5', 360], ['F5', 180],
+          ['F5', 260], ['E5', 260], ['E5', 260], ['E5', 180],
+          ['E5', 260], ['D5', 260], ['D5', 260], ['E5', 260], ['D5', 520], ['G5', 520],
+          // Second half
+          ['E5', 260], ['E5', 260], ['E5', 520],
+          ['E5', 260], ['E5', 260], ['E5', 520],
+          ['E5', 260], ['G5', 260], ['C5', 360], ['D5', 180], ['E5', 780],
+          ['F5', 260], ['F5', 260], ['F5', 360], ['F5', 180],
+          ['F5', 260], ['E5', 260], ['E5', 260], ['E5', 180],
+          ['G5', 260], ['G5', 260], ['F5', 260], ['D5', 260], ['C5', 850]
+        ];
+
+        appState.isMusicPlaying = true;
+        btn.classList.add('border-amber-300', 'bg-amber-400/20');
+        if (label) label.textContent = '演奏中 ♪';
+        showToast('🎄 已開啟聖誕八音盒旋律！');
+
+        let noteIdx = 0;
+        let nextNoteTime = performance.now();
+
+        const tickMelody = () => {
+          if (!appState.isMusicPlaying) return;
+          const now = performance.now();
+          if (now >= nextNoteTime) {
+            const [note, dur] = melody[noteIdx];
+            musicSynth.triggerAttackRelease(note, '8n');
+            nextNoteTime = now + dur;
+            noteIdx = (noteIdx + 1) % melody.length;
+          }
+        };
+
+        tickMelody();
+        musicLoopId = setInterval(tickMelody, 40);
+      } catch (err) {
+        showToast('瀏覽器限制自動播放音訊，請再點擊一次', 'warn');
+      }
+    }
+
+    function triggerCelebrationBurst() {
+      appState.cheerWaveTime = clock.getElapsedTime();
+      if (appState.morphMode !== 'qr') {
+        appState.spinBoost = 0.085;
+      }
+
+      // Launch 4 staggered colorful 3D fireworks around the tree
+      spawn3DFirework(new THREE.Vector3(-4.5, 6.5, 1.5));
+      setTimeout(() => spawn3DFirework(new THREE.Vector3(4.8, 7.2, -1.0)), 180);
+      setTimeout(() => spawn3DFirework(new THREE.Vector3(0, 9.2, 2.0)), 360);
+      setTimeout(() => spawn3DFirework(new THREE.Vector3(-2.5, 5.2, -3.5)), 540);
+
+      playSparkleChime(587.33);
+      showToast('✨ 聖誕魔法煙火綻放！祝你聖誕快樂！');
+    }
+
+    function setMorphMode(mode, guideCamera = true) {
+      if (!['tree', 'scatter', 'qr'].includes(mode)) return;
+      appState.morphMode = mode;
+      playSparkleChime(mode === 'tree' ? 523.25 : mode === 'scatter' ? 659.25 : 783.99);
+
+      // Update 3-state button styles
+      const modes = ['tree', 'scatter', 'qr'];
+      modes.forEach(m => {
+        const btn = document.getElementById(`mode-${m}-btn`);
+        if (!btn) return;
+        if (m === mode) {
+          btn.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-all cursor-pointer bg-amber-400/20 text-amber-200 border border-amber-300/40';
+        } else {
+          btn.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-all cursor-pointer text-slate-300 hover:text-white';
+        }
+      });
+
+      // Show/Hide Quick QR URL Bar
+      const quickQrBar = document.getElementById('quick-qr-bar');
+      if (quickQrBar) {
+        if (mode === 'qr') {
+          quickQrBar.classList.remove('hidden');
+          const input = document.getElementById('quick-qr-url-input');
+          if (input && !input.value) {
+            input.value = getEffectiveQrUrl();
+          }
+        } else {
+          quickQrBar.classList.add('hidden');
+        }
+      }
+
+      if (mode === 'qr') {
+        recomputeQrPositionsForAllParticles(getEffectiveQrUrl());
+        if (guideCamera) {
+          alignCameraToQrFront(true);
+        }
+      } else {
+        appState.cameraGuideActive = false;
+      }
+    }
+
+    function alignCameraToQrFront(silent = false) {
+      appState.targetControlsTarget.set(0, 1.4, 0);
+      appState.targetCameraPos.set(0, 1.4, isMobileDevice ? 26.5 : 21.5);
+      appState.cameraGuideActive = true;
+      if (!silent) {
+        showToast('已正對 3D QR Code 最佳掃描視角');
+      }
+    }
+
+    function toggleUIVisibility(forceState) {
+      const body = document.body;
+      const shouldHide = typeof forceState === 'boolean' ? !forceState : !body.classList.contains('ui-hidden');
+      body.classList.toggle('ui-hidden', shouldHide);
+    }
+
+    /**
+     * ============================================================================
+     * 8. CLEAN CANVAS PNG SNAPSHOT & VIDEO RECORDING
+     * ============================================================================
+     */
+    function captureSnapshot() {
+      if (!renderer || !scene || !camera) return;
+      try {
+        playSparkleChime(880);
+        renderer.render(scene, camera);
+        const dataUrl = renderer.domElement.toDataURL('image/png');
+        const link = document.createElement('a');
+        link.download = `christmas-tree-2026-${Date.now()}.png`;
+        link.href = dataUrl;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        showToast('📸 已拍攝並下載純淨 3D 聖誕樹 PNG！');
+      } catch (err) {
+        showToast('截圖失敗，請稍後再試', 'error');
+      }
+    }
+
+    function toggleRecording() {
+      if (appState.isRecording) {
+        stopRecording();
+      } else {
+        startRecording();
+      }
+    }
+
+    function startRecording() {
+      if (!renderer || !renderer.domElement || typeof MediaRecorder === 'undefined') {
+        showToast('目前瀏覽器不支援即時錄影，請使用「拍照」下載 PNG', 'warn');
+        return;
+      }
+
+      try {
+        const stream = renderer.domElement.captureStream(30);
+        const mimeTypes = [
+          'video/mp4;codecs=h264',
+          'video/mp4',
+          'video/webm;codecs=vp9',
+          'video/webm;codecs=vp8',
+          'video/webm'
+        ];
+        const supportedMime = mimeTypes.find(type => MediaRecorder.isTypeSupported(type)) || '';
+        const options = supportedMime ? { mimeType: supportedMime } : undefined;
+
+        const recorder = new MediaRecorder(stream, options);
+        appState.mediaRecorder = recorder;
+        appState.recordedChunks = [];
+
+        recorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) {
+            appState.recordedChunks.push(e.data);
+          }
+        };
+
+        recorder.onstop = () => {
+          const finalMime = recorder.mimeType || 'video/webm';
+          const ext = finalMime.includes('mp4') ? 'mp4' : 'webm';
+          const blob = new Blob(appState.recordedChunks, { type: finalMime });
+          const url = URL.createObjectURL(blob);
+
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `christmas-tree-2026.${ext}`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+          showToast(`錄影完成！已下載 ${ext.toUpperCase()} 影片`);
+        };
+
+        recorder.start(250);
+        appState.isRecording = true;
+        appState.recordSeconds = 0;
+
+        // Update UI Controls
+        document.getElementById('record-icon').className = 'fa-solid fa-stop text-red-400';
+        document.getElementById('record-text').textContent = '停止錄影';
+        document.getElementById('recording-badge').classList.remove('hidden');
+        updateRecordingTimerDisplay();
+
+        appState.recordInterval = setInterval(() => {
+          appState.recordSeconds++;
+          updateRecordingTimerDisplay();
+          // Auto stop at 60 seconds to prevent excessive memory usage
+          if (appState.recordSeconds >= 60) {
+            stopRecording();
+          }
+        }, 1000);
+
+        showToast('開始錄製純淨 3D 聖誕樹畫面...');
+      } catch (err) {
+        showToast('無法啟動錄影，請改用拍照功能下載 PNG', 'warn');
+      }
+    }
+
+    function stopRecording() {
+      if (!appState.isRecording) return;
+      appState.isRecording = false;
+      clearInterval(appState.recordInterval);
+
+      if (appState.mediaRecorder && appState.mediaRecorder.state !== 'inactive') {
+        appState.mediaRecorder.stop();
+      }
+
+      document.getElementById('record-icon').className = 'fa-solid fa-video text-rose-400';
+      document.getElementById('record-text').textContent = '錄影';
+      document.getElementById('recording-badge').classList.add('hidden');
+    }
+
+    function updateRecordingTimerDisplay() {
+      const mins = String(Math.floor(appState.recordSeconds / 60)).padStart(2, '0');
+      const secs = String(appState.recordSeconds % 60).padStart(2, '0');
+      document.getElementById('recording-timer').textContent = `${mins}:${secs}`;
+    }
+
+    /**
+     * ============================================================================
+     * 9. SHARE LINK, CUSTOM QR URL & QR CODE GENERATION
+     * ============================================================================
+     */
+    let qrCodeInstance = null;
+
+    function getDefaultCardShareUrl() {
+      const url = new URL(window.location.href.split('?')[0]);
+      url.searchParams.set('title', appState.title || '2026 聖誕快樂');
+      url.searchParams.set('msg', appState.message || '願這棵閃耀的聖誕樹，為你帶來一整年的溫暖與奇蹟。');
+      url.searchParams.set('to', appState.cardTo || '親愛的朋友');
+      url.searchParams.set('from', appState.cardFrom || '你的摯友');
+      url.searchParams.set('body', appState.cardBody || appState.message);
+      url.searchParams.set('cstyle', appState.cardStyle || 'cream');
+      url.searchParams.set('stamp', appState.cardStamp || '🎄');
+      url.searchParams.set('theme', appState.theme);
+      url.searchParams.set('view', '1');
+      return url.toString();
+    }
+
+    function getEffectiveQrUrl() {
+      if (appState.isCustomQrOverridden && appState.customQrUrl.trim()) {
+        return appState.customQrUrl.trim();
+      }
+      return getDefaultCardShareUrl();
+    }
+
+    function applyQuickQrUrl() {
+      const inputEl = document.getElementById('quick-qr-url-input');
+      const val = inputEl ? inputEl.value.trim() : '';
+      if (!val) {
+        showToast('請輸入有效的網址或文字內容', 'warn');
+        return;
+      }
+      appState.customQrUrl = val;
+      appState.isCustomQrOverridden = true;
+      recomputeQrPositionsForAllParticles(val);
+      alignCameraToQrFront(true);
+      showToast('已將網址即時編碼至 3D 聖誕樹 QR 陣列！');
+    }
+
+    function resetQrUrlToDefault() {
+      appState.isCustomQrOverridden = false;
+      appState.customQrUrl = '';
+      const defUrl = getDefaultCardShareUrl();
+
+      const quickInput = document.getElementById('quick-qr-url-input');
+      if (quickInput) quickInput.value = defUrl;
+
+      const shareOutput = document.getElementById('share-url-output');
+      if (shareOutput) shareOutput.value = defUrl;
+
+      recomputeQrPositionsForAllParticles(defUrl);
+      render2DQrCode(defUrl);
+      showToast('已重設為本聖誕賀卡專屬分享連結');
+    }
+
+    function openShareModal() {
+      document.getElementById('share-title-input').value = appState.title;
+      document.getElementById('share-msg-input').value = appState.message;
+      selectShareTheme(appState.theme, false);
+      openModal('share-modal');
+      updateSharePreview();
+    }
+
+    function selectShareTheme(themeKey, triggerUpdate = true) {
+      setTheme(themeKey, true);
+      if (triggerUpdate) updateSharePreview();
+    }
+
+    function buildShareUrl() {
+      const titleVal = document.getElementById('share-title-input').value.trim() || '2026 聖誕快樂';
+      const msgVal = document.getElementById('share-msg-input').value.trim() || '願這棵閃耀的聖誕樹，為你帶來一整年的溫暖與奇蹟。';
+
+      appState.title = titleVal;
+      appState.message = msgVal;
+
+      // Sync main header immediately
+      document.getElementById('display-title').textContent = titleVal;
+      document.getElementById('display-message').textContent = msgVal;
+
+      if (appState.isCustomQrOverridden && appState.customQrUrl.trim()) {
+        return appState.customQrUrl.trim();
+      }
+      return getDefaultCardShareUrl();
+    }
+
+    function render2DQrCode(targetText) {
+      const qrContainer = document.getElementById('qrcode-box');
+      if (!qrContainer) return;
+      qrContainer.innerHTML = '';
+      qrCodeInstance = new QRCode(qrContainer, {
+        text: targetText,
+        width: 148,
+        height: 148,
+        colorDark: '#090d16',
+        colorLight: '#ffffff',
+        correctLevel: QRCode.CorrectLevel.L
+      });
+    }
+
+    function updateSharePreview() {
+      const shareUrl = buildShareUrl();
+      document.getElementById('share-url-output').value = shareUrl;
+      render2DQrCode(shareUrl);
+      recomputeQrPositionsForAllParticles(shareUrl);
+    }
+
+    function onCustomShareUrlInput() {
+      const val = document.getElementById('share-url-output').value.trim();
+      if (!val) return;
+      appState.customQrUrl = val;
+      appState.isCustomQrOverridden = true;
+      render2DQrCode(val);
+      recomputeQrPositionsForAllParticles(val);
+    }
+
+    function previewUrlIn3DTree() {
+      const val = document.getElementById('share-url-output').value.trim();
+      if (val) {
+        appState.customQrUrl = val;
+        appState.isCustomQrOverridden = true;
+        recomputeQrPositionsForAllParticles(val);
+      }
+      closeModal('share-modal');
+      setMorphMode('qr', true);
+      showToast('聖誕樹已變形為您的專屬 3D QR Code！正對螢幕即可掃描');
+    }
+
+    function copyShareLink() {
+      const input = document.getElementById('share-url-output');
+      input.select();
+      input.setSelectionRange(0, 99999);
+
+      try {
+        document.execCommand('copy');
+        showToast('已複製專屬聖誕分享連結！');
+      } catch (err) {
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(input.value).then(() => {
+            showToast('已複製專屬聖誕分享連結！');
+          });
+        }
+      }
+    }
+
+    function downloadQRCode() {
+      const qrBox = document.getElementById('qrcode-box');
+      const qrCanvas = qrBox.querySelector('canvas');
+      const qrImg = qrBox.querySelector('img');
+
+      let dataUrl = '';
+      if (qrCanvas) {
+        dataUrl = qrCanvas.toDataURL('image/png');
+      } else if (qrImg && qrImg.src) {
+        dataUrl = qrImg.src;
+      }
+
+      if (!dataUrl) {
+        showToast('QR Code 尚未產生完成，請稍候', 'warn');
+        return;
+      }
+
+      const link = document.createElement('a');
+      link.download = 'christmas-tree-qrcode.png';
+      link.href = dataUrl;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast('已下載聖誕賀卡 QR Code PNG！');
+    }
+
+    function parseUrlParameters() {
+      const params = new URLSearchParams(window.location.search);
+      const urlTitle = params.get('title');
+      const urlMsg = params.get('msg');
+      const urlTo = params.get('to');
+      const urlFrom = params.get('from');
+      const urlBody = params.get('body');
+      const urlCardStyle = params.get('cstyle');
+      const urlStamp = params.get('stamp');
+      const urlTheme = params.get('theme');
+      const isView = params.get('view') === '1';
+
+      if (urlTitle) appState.title = urlTitle;
+      if (urlMsg) appState.message = urlMsg;
+      if (urlTo) appState.cardTo = urlTo;
+      if (urlFrom) appState.cardFrom = urlFrom;
+      if (urlBody) appState.cardBody = urlBody;
+      else if (urlMsg) appState.cardBody = urlMsg;
+      if (urlCardStyle && ['cream', 'crimson', 'midnight'].includes(urlCardStyle)) {
+        appState.cardStyle = urlCardStyle;
+      }
+      if (urlStamp) appState.cardStamp = urlStamp;
+      if (urlTheme && THEMES[urlTheme]) appState.theme = urlTheme;
+
+      document.getElementById('display-title').textContent = appState.title;
+      document.getElementById('display-message').textContent = appState.message;
+
+      if (isView || urlTitle || urlMsg || urlBody) {
+        appState.isViewerMode = true;
+        document.getElementById('viewer-badge').classList.remove('hidden');
+        document.getElementById('switch-edit-btn').classList.remove('hidden');
+        const btnLabel = document.getElementById('write-card-btn-text');
+        if (btnLabel) btnLabel.textContent = '閱讀賀卡';
+      }
+    }
+
+    function switchToEditMode() {
+      appState.isViewerMode = false;
+      document.getElementById('viewer-badge').classList.add('hidden');
+      document.getElementById('switch-edit-btn').classList.add('hidden');
+      const btnLabel = document.getElementById('write-card-btn-text');
+      if (btnLabel) btnLabel.textContent = '寫賀卡';
+
+      // Clean URL without reloading page
+      const cleanUrl = window.location.href.split('?')[0];
+      window.history.replaceState({}, document.title, cleanUrl);
+      showToast('已切換至編輯模式，可自由掛上照片與製作您的賀卡！');
+    }
+
+    /**
+     * ============================================================================
+     * 9.5 GREETING CARD WRITER, READER & PNG EXPORT
+     * ============================================================================
+     */
+    const CARD_TEMPLATES = [
+      '願這棵閃耀的聖誕樹，為你帶來一整年的溫暖與奇蹟。祝聖誕快樂，新年萬事順心！',
+      '鈴聲響起，雪花飄落，把最真摯的祝福掛上枝頭送給你，願你每天都充滿笑聲與驚喜！',
+      '感謝今年有你的陪伴與支持，願這個冬夜的星光照亮我們明年的每一步精彩旅程！',
+      'Merry Christmas！願你的聖誕襪裝滿好運，熱可可永遠溫熱，心想事成、平安喜樂！'
+    ];
+    let cardTemplateIdx = 0;
+
+    function openGreetingCardModal(defaultToPreview = false) {
+      document.getElementById('card-to-input').value = appState.cardTo;
+      document.getElementById('card-from-input').value = appState.cardFrom;
+      document.getElementById('card-body-input').value = appState.cardBody;
+      setCardStyle(appState.cardStyle, false);
+      setCardStamp(appState.cardStamp, false);
+      syncGreetingCardLive();
+
+      if (defaultToPreview || appState.isViewerMode) {
+        switchCardTab('preview');
+      } else {
+        switchCardTab('edit');
+      }
+      playSparkleChime(659.25);
+      openModal('card-modal');
+    }
+
+    function switchCardTab(tab) {
+      const editBtn = document.getElementById('card-tab-edit');
+      const prevBtn = document.getElementById('card-tab-preview');
+      const editorPane = document.getElementById('card-editor-pane');
+      const previewPane = document.getElementById('card-preview-pane');
+
+      if (tab === 'edit') {
+        editBtn.className = 'px-3 py-1.5 rounded-lg font-medium bg-amber-400/20 text-amber-200 border border-amber-300/40 cursor-pointer';
+        prevBtn.className = 'px-3 py-1.5 rounded-lg font-medium text-slate-300 hover:text-white cursor-pointer';
+        editorPane.classList.remove('hidden');
+        if (window.innerWidth < 1024) previewPane.classList.add('hidden');
+        else previewPane.classList.remove('hidden');
+      } else {
+        prevBtn.className = 'px-3 py-1.5 rounded-lg font-medium bg-amber-400/20 text-amber-200 border border-amber-300/40 cursor-pointer';
+        editBtn.className = 'px-3 py-1.5 rounded-lg font-medium text-slate-300 hover:text-white cursor-pointer';
+        previewPane.classList.remove('hidden');
+        if (window.innerWidth < 1024) editorPane.classList.add('hidden');
+        else editorPane.classList.remove('hidden');
+      }
+    }
+
+    function syncGreetingCardLive() {
+      const toVal = document.getElementById('card-to-input').value.trim() || '親愛的朋友';
+      const fromVal = document.getElementById('card-from-input').value.trim() || '你的摯友';
+      const bodyVal = document.getElementById('card-body-input').value.trim() || '願這棵閃耀的聖誕樹，為你帶來一整年的溫暖與奇蹟。';
+
+      appState.cardTo = toVal;
+      appState.cardFrom = fromVal;
+      appState.cardBody = bodyVal;
+      appState.message = bodyVal.replace(/\n+/g, ' ').slice(0, 100);
+
+      document.getElementById('card-preview-to').textContent = toVal;
+      document.getElementById('card-preview-from').textContent = fromVal;
+      document.getElementById('card-preview-body').textContent = bodyVal;
+      document.getElementById('display-message').textContent = appState.message;
+    }
+
+    function insertCardTemplate() {
+      cardTemplateIdx = (cardTemplateIdx + 1) % CARD_TEMPLATES.length;
+      const text = CARD_TEMPLATES[cardTemplateIdx];
+      document.getElementById('card-body-input').value = text;
+      syncGreetingCardLive();
+      playSparkleChime(783.99);
+    }
+
+    function setCardStyle(styleKey, playSound = true) {
+      appState.cardStyle = styleKey;
+      const sheet = document.getElementById('greeting-card-sheet');
+      if (sheet) {
+        sheet.classList.remove('card-paper-cream', 'card-paper-crimson', 'card-paper-midnight');
+        sheet.classList.add(`card-paper-${styleKey}`);
+      }
+      document.querySelectorAll('.card-style-btn').forEach(btn => {
+        const active = btn.dataset.cardStyle === styleKey;
+        btn.classList.toggle('ring-2', active);
+        btn.classList.toggle('ring-amber-300', active);
+      });
+      if (playSound) playSparkleChime(587.33);
+    }
+
+    function setCardStamp(emoji, playSound = true) {
+      appState.cardStamp = emoji;
+      const stampEl = document.getElementById('card-preview-stamp');
+      if (stampEl) stampEl.textContent = emoji;
+      document.querySelectorAll('.card-stamp-btn').forEach(btn => {
+        const active = btn.textContent.trim() === emoji;
+        btn.classList.toggle('border-amber-300', active);
+        btn.classList.toggle('bg-amber-400/20', active);
+      });
+      if (playSound) playSparkleChime(880);
+    }
+
+    function downloadGreetingCardPng() {
+      const c = document.createElement('canvas');
+      c.width = 900;
+      c.height = 600;
+      const ctx = c.getContext('2d');
+
+      const palettes = {
+        cream: { bg1: '#fffdf7', bg2: '#f5ebd6', text: '#2c1e16', border: '#d4af37' },
+        crimson: { bg1: '#5c1324', bg2: '#330711', text: '#fff7ed', border: '#f3c669' },
+        midnight: { bg1: '#0f2342', bg2: '#060f21', text: '#f0f9ff', border: '#7dd3fc' }
+      };
+      const p = palettes[appState.cardStyle] || palettes.cream;
+
+      const grad = ctx.createLinearGradient(0, 0, 900, 600);
+      grad.addColorStop(0, p.bg1);
+      grad.addColorStop(1, p.bg2);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 900, 600);
+
+      ctx.strokeStyle = p.border;
+      ctx.lineWidth = 8;
+      ctx.strokeRect(24, 24, 852, 552);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(38, 38, 824, 524);
+
+      ctx.fillStyle = p.text;
+      ctx.font = 'bold 28px "Noto Serif TC", serif';
+      ctx.fillText(`To: ${appState.cardTo}`, 72, 115);
+
+      ctx.font = '56px sans-serif';
+      ctx.fillText(appState.cardStamp, 755, 125);
+
+      // Word wrap body text
+      ctx.font = '26px "Noto Serif TC", serif';
+      const chars = Array.from(appState.cardBody);
+      let line = '';
+      let y = 215;
+      for (let i = 0; i < chars.length; i++) {
+        if (chars[i] === '\n' || ctx.measureText(line + chars[i]).width > 740) {
+          ctx.fillText(line, 72, y);
+          line = chars[i] === '\n' ? '' : chars[i];
+          y += 44;
+        } else {
+          line += chars[i];
+        }
+      }
+      if (line) ctx.fillText(line, 72, y);
+
+      ctx.font = 'bold 28px "Noto Serif TC", serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(`From: ${appState.cardFrom}`, 825, 515);
+
+      const link = document.createElement('a');
+      link.download = `christmas-card-${Date.now()}.png`;
+      link.href = c.toDataURL('image/png');
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast('💌 已將專屬聖誕賀卡儲存為 PNG 圖檔！');
+    }
+
+    function saveCardAndShare() {
+      syncGreetingCardLive();
+      closeModal('card-modal');
+      openShareModal();
+      showToast('賀卡內容已寫入分享連結與 QR Code！');
+    }
+
+    /**
+     * ============================================================================
+     * 10. MODAL & KEYBOARD / DRAG-AND-DROP UTILITIES
+     * ============================================================================
+     */
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function closeModalOnBackdrop(event, id) {
+      if (event.target.id === id) {
+        closeModal(id);
+      }
+    }
+
+    function closeAllModals() {
+      ['lightbox-modal', 'photo-modal', 'share-modal', 'help-modal', 'card-modal', 'wish-modal', 'gift-modal'].forEach(closeModal);
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const iconMap = {
+        info: 'fa-solid fa-sparkles text-amber-300',
+        warn: 'fa-solid fa-triangle-exclamation text-amber-400',
+        error: 'fa-solid fa-circle-xmark text-rose-400'
+      };
+      el.className = 'glass-panel px-4 py-2.5 rounded-2xl text-xs sm:text-sm text-white flex items-center gap-2.5 shadow-xl transition-all duration-300 transform translate-y-0 opacity-100';
+      el.innerHTML = `<i class="${iconMap[type] || iconMap.info}"></i><span>${msg}</span>`;
+      container.appendChild(el);
+
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-8px)';
+        setTimeout(() => el.remove(), 350);
+      }, 2800);
+    }
+
+    function setupKeyboardAndDragEvents() {
+      window.addEventListener('keydown', (e) => {
+        // Ignore shortcuts when typing inside inputs/textareas
+        const tag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+        if (tag === 'input' || tag === 'textarea') {
+          if (e.key === 'Escape') {
+            document.activeElement.blur();
+            closeAllModals();
+          }
+          return;
+        }
+
+        const key = e.key.toLowerCase();
+        if (key === 't') {
+          setMorphMode('tree');
+          showToast('聚成聖誕樹');
+        } else if (key === 's') {
+          setMorphMode('scatter');
+          showToast('散成冬夜星群');
+        } else if (key === 'q') {
+          setMorphMode('qr');
+          showToast('變形為 3D QR Code 視角陣列');
+        } else if (key === 'c') {
+          openGreetingCardModal();
+        } else if (key === 'g') {
+          openNextUnopenedGift();
+        } else if (key === 'w') {
+          openWishModal();
+        } else if (key === 'f') {
+          triggerCelebrationBurst();
+        } else if (key === 'm') {
+          toggleFestiveMusic();
+        } else if (key === 'h') {
+          toggleUIVisibility();
+        } else if (e.key === 'Escape') {
+          closeAllModals();
+        }
+      });
+
+      // Drag and drop on photo upload zone
+      const dropZone = document.getElementById('drop-zone');
+      if (dropZone) {
+        ['dragenter', 'dragover'].forEach(evtName => {
+          dropZone.addEventListener(evtName, (e) => {
+            e.preventDefault();
+            dropZone.classList.add('border-amber-300', 'bg-amber-400/10');
+          });
+        });
+        ['dragleave', 'drop'].forEach(evtName => {
+          dropZone.addEventListener(evtName, (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('border-amber-300', 'bg-amber-400/10');
+          });
+        });
+        dropZone.addEventListener('drop', (e) => {
+          const files = e.dataTransfer.files;
+          if (files && files.length) {
+            handleBatchPhotoUpload({ target: { files } });
+          }
+        });
+      }
+
+      // Responsive window resize
+      window.addEventListener('resize', () => {
+        if (!camera || !renderer) return;
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    }
+
+    /**
+     * ============================================================================
+     * 11. BOOTSTRAP ON WINDOW LOAD
+     * ============================================================================
+     */
+    window.onload = function () {
+      // 1. Parse URL share params first
+      parseUrlParameters();
+
+      // 2. Generate default illustrations & restore any localStorage custom photos
+      for (let i = 0; i < 3; i++) {
+        const defImg = generateDefaultChristmasIllustration(i);
+        appState.defaultPhotos[i] = defImg;
+        const saved = localStorage.getItem(`xmas2026_photo_${i}`);
+        appState.photos[i] = saved || defImg;
+      }
+
+      // 3. Build 3D scene & apply initial theme
+      initThreeScene();
+      setTheme(appState.theme, true);
+      renderPhotoManagerGrid();
+      setupKeyboardAndDragEvents();
+
+      // 4. Start Animation Loop
+      animate();
+
+      // 5. Fade out loading overlay smoothly
+      setTimeout(() => {
+        const loader = document.getElementById('loading-screen');
+        if (loader) {
+          loader.style.opacity = '0';
+          setTimeout(() => loader.remove(), 700);
+        }
+        // If opened via shared card URL with personal card details, automatically pop open the greeting card!
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('body') || params.get('to')) {
+          setTimeout(() => openGreetingCardModal(true), 400);
+        }
+      }, 450);
+    };
+  </script>
+</body>
+</html>
